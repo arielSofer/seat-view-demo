@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {past} from './past.js'
 const $=s=>document.querySelector(s),params=new URLSearchParams(location.search)
 const halls=await (await fetch('api/halls.json')).json()
 const hall=halls.find(h=>h.id===params.get('hall'))||halls[0]
@@ -293,9 +294,13 @@ canvas.onpointerup=e=>{
  }
  down=null
 }
-// Fixed list, so a link cannot put arbitrary text on the screen.
-const demo={evening:'ערב שירי קיץ',festival:'פסטיבל בפארק',play:'הצגת בכורה',standup:'ערב סטנדאפ'}[params.get('demo')]
-if(demo){$('#event').textContent=demo+' · הופעה לדוגמה, לא מופע אמיתי';await document.fonts.load('800 100px Heebo');marquee(demo)}
+// Past shows come from a fixed list, so a link cannot put arbitrary text on the screen.
+const old=past[params.get('past')]
+if(old?.venue===hall.id){
+ $('#event').textContent=old.title+' · התקיימה ב־'+new Date(old.date).toLocaleDateString('he-IL',{timeZone:'Asia/Jerusalem'})+' · הדמיה'
+ await document.fonts.load('800 100px Heebo');marquee(old.title)
+ $('#buy').textContent='לכתבה על ההופעה ↗';$('#buy').href=old.url;$('#buy').hidden=false
+}
 // The booking address is only taken from the list the visitor clicked, never from the URL.
 try{
  const event=JSON.parse(sessionStorage.getItem('selectedShow:'+params.get('show')))

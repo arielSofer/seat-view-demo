@@ -1,4 +1,5 @@
 import rows from './shlomo-rows.js'
+import {past} from './past.js'
 export const venues=[
  {id:'menora',name:'היכל מנורה מבטחים',city:'תל אביב',english:'TEL AVIV',scale:1},
  {id:'holon',name:'היכל טוטו חולון',city:'חולון',english:'HOLON',scale:.84,
@@ -48,6 +49,8 @@ export function stands(){
 
 // Never accept a booking address from the page URL.
 function selectedShow(){
+ const old=past[new URLSearchParams(globalThis.location?.search).get('past')]
+ if(old?.venue===venue.id)return old
  if(!globalThis.location||!new URLSearchParams(location.search).has('show'))return null
  try{
   const event=JSON.parse(sessionStorage.getItem('selectedShow:'+new URLSearchParams(location.search).get('show')))

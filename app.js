@@ -20,7 +20,7 @@ if(show){
  document.body.dataset.real='yes'
  $('h1').textContent=show.title
  document.title=show.title+' • '+venue.name
- $('#showDate').textContent=venue.name+' · '+new Date(show.date).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short',timeStyle:'short'})+' · הדמיה בלבד'
+ $('#showDate').textContent=venue.name+' · '+new Date(show.date).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short',...(!show.past&&{timeStyle:'short'})})+(show.past?' · התקיימה':'')+' · הדמיה בלבד'
  $('header strong').textContent='הדמיית אולם'
 }
 if(document.referrer.startsWith(location.origin+'/')&&document.referrer!==location.href){
@@ -132,7 +132,7 @@ function ui(){
   const metrics=view(seat)
   note.textContent='כ־'+Math.round(metrics.distance)+' מ׳ מהבמה · מושבים להמחשה בלבד'
   link.href=show.url;link.className='buy';link.id='booking';link.target='_blank';link.rel='noopener noreferrer'
-  link.textContent=show.source==='מה קורה'?'פרטי המופע במה קורה ↗':'מעבר לאתר '+show.source+' ↗'
+  link.textContent=show.past?'לכתבה על ההופעה ↗':show.source==='מה קורה'?'פרטי המופע במה קורה ↗':'מעבר לאתר '+show.source+' ↗'
   btn.textContent='שינוי מושב';btn.onclick=()=>manual('section',s)
   card.append(summary,note,link,btn)
  }else if(mode==='ticket'){
