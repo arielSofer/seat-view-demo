@@ -76,7 +76,17 @@ const stageWidth=hall.stageWidthM||12
 box([0,-.4,depth/2],[width,.2,depth+8],park?0x14241a:hall.type==='amphi'?0x4a3f30:0x171925)
 box([0,.1,-3],[stageWidth+2,1,6],0x3a2a22)
 box([0,4,-6],[stageWidth,6.8,.2],0x1d2036)
-box([0,3.8,-5.85],[stageWidth*.62,3.4,.1],0x5f7fd6)
+const screen=box([0,3.8,-5.85],[stageWidth*.62,3.4,.1],0x5f7fd6)
+// The show name is drawn on the screen behind the stage.
+function marquee(text){
+ const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*3.4/(stageWidth*.62))
+ const g=c.getContext('2d'),fill=g.createLinearGradient(0,0,1024,c.height);fill.addColorStop(0,'#2b2f7a');fill.addColorStop(1,'#a4356b');g.fillStyle=fill;g.fillRect(0,0,c.width,c.height)
+ g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.direction='rtl'
+ let size=130;do g.font='800 '+(size-=6)+'px Heebo,Arial';while(g.measureText(text).width>940&&size>30)
+ g.fillText(text,512,c.height/2)
+ const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace
+ screen.material=new T.MeshBasicMaterial({map})
+}
 if(park)for(const side of [-1,1])box([side*(stageWidth/2+6),6,-4],[6,4,.2],0x5f7fd6)
 for(const side of [-1,1])box([side*(stageWidth/2+.6),4,-4],[1.2,8,4],0x3b1420)
 box([0,1.5,-2],[.45,1.1,.3],0xf2d3b8);box([0,2.25,-2],[.3,.36,.3],0xf2d3b8)
@@ -163,12 +173,16 @@ canvas.onpointerup=e=>{
  }
  down=null
 }
+// Fixed list, so a link cannot put arbitrary text on the screen.
+const demo={evening:'ערב שירי קיץ',festival:'פסטיבל בפארק',play:'הצגת בכורה',standup:'ערב סטנדאפ'}[params.get('demo')]
+if(demo){$('#event').textContent=demo+' · הופעה לדוגמה, לא מופע אמיתי';await document.fonts.load('800 100px Heebo');marquee(demo)}
 // The booking address is only taken from the list the visitor clicked, never from the URL.
 try{
  const event=JSON.parse(sessionStorage.getItem('selectedShow:'+params.get('show')))
  const u=new URL(event.url)
  if(event.venue===hall.id&&u.protocol==='https:'&&['www.makore.co.il','live.tickchak.co.il','www.leaan.co.il'].includes(u.hostname)){
   $('#event').textContent=event.title+' · '+new Date(event.date).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem',dateStyle:'short',timeStyle:'short'})
+  await document.fonts.load('800 100px Heebo');marquee(event.title)
   $('#buy').textContent='לאתר המוכר ↗';$('#buy').href=event.url;$('#buy').hidden=false
  }
 }catch{}

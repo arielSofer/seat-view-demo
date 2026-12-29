@@ -22,3 +22,4 @@ time{text-align:center;font-size:14px;color:#c9c8d4;flex:none;min-width:62px}tim
 @media(max-width:480px){#filters{flex-wrap:wrap;gap:6px;position:static}#filters button,#date{padding:8px 10px}#date{flex:1;min-width:130px}#quick button{min-height:44px}}
 #message a,.actions a{white-space:nowrap}
 @media(max-width:410px){.actions a{padding-inline:6px;font-size:13px}.actions{gap:6px}}
+#demos{display:grid;grid-template-columns:1fr 1fr;gap:8px}#demos a{display:block;padding:12px;border:1px solid #393540;border-radius:14px;text-decoration:none;color:inherit;background:#17151d}#demos small{display:block;opacity:.7}.note{margin:0 0 8px;opacity:.7;font-size:14px}
