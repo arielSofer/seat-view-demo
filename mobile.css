@@ -1,0 +1,69 @@
+#tools,#areas{display:none}
+#catalog{color:white;text-decoration:none;background:#11131eeb;padding:.6em .85em;border-radius:.7em;box-shadow:0 0 0 1px #ffffff36;direction:rtl}
+#showDate{font-size:.9em;padding-top:.45em}
+body[data-real] h1{font-size:clamp(21px,3vw,44px);max-width:46vw;line-height:1.12}
+body[data-real] #venue{display:none}
+body[data-real] #prices button{padding:.65em .85em;border:1px solid var(--c);color:var(--c);border-radius:.6em;background:#10111ee8}
+#booking{display:block;padding:.75em;text-align:center;border-radius:.55em;text-decoration:none}
+#sections{width:min(440px,96vw);max-height:78dvh;padding:1em}
+#sections header{position:sticky;top:-1em;right:auto;pointer-events:auto;display:flex;justify-content:space-between;align-items:center;background:#0c0e18;padding:.5em}
+#sections button{min-height:44px}#options{display:grid;grid-template-columns:1fr 1fr;gap:8px}#options button{color:var(--c);padding:.6em;font-size:15px}
+#loading{position:fixed;inset:0;display:grid;place-content:center;background:#0b0b11;color:#ffc58f;z-index:10}
+body[data-mode] #loading{display:none}
+@media(max-width:760px),(pointer:coarse){
+ body{overscroll-behavior:none;font-size:14px;--bottom:max(12px,env(safe-area-inset-bottom));--top:max(12px,env(safe-area-inset-top))}
+ nav,header{top:var(--top);z-index:3}
+ nav{left:12px;flex-direction:column;align-items:stretch;gap:7px}
+ body>header{right:12px;max-width:53vw}
+ h1{font-size:clamp(34px,10vw,48px)}
+ #venue{margin-top:.35em;min-height:43px;font-size:13px;max-width:52vw}
+ #catalog,nav button{min-height:42px;display:flex;align-items:center;justify-content:center;font-size:13px;padding:7px 10px}
+ body[data-mode=sky] #all,body:not([data-mode=sky]) #demo:not(.playing),body[data-mode=sky] #demo.playing+#areas{display:none}
+ body[data-mode=sky] #areas{display:block}
+ #info{bottom:var(--bottom);height:32px;font-size:12px}
+ #prices{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;bottom:calc(var(--bottom) + 34px);left:12px;right:12px}
+ #prices button,body[data-real] #prices button{font-size:13px;text-align:center;padding:10px 2px;min-height:50px;border:1px solid #ffffff30;background:#13141feb;border-radius:14px}
+ #prices b{font-size:clamp(23px,7vw,32px)}
+ aside{left:12px;right:12px;bottom:calc(var(--bottom) + 116px);text-align:center;border:0;background:none;text-shadow:0 2px 5px black;box-shadow:none;padding:6px}
+ body[data-mode=section] aside{bottom:calc(var(--bottom) + 88px)}
+ #picker:not([hidden]){display:grid;grid-template-columns:1fr 1.3fr auto;bottom:calc(var(--bottom) + 36px);width:calc(100% - 24px)}
+ #picker>*{min-width:0;min-height:47px;padding:6px;font-size:14px}#picker button{padding-inline:14px}
+ #tip{display:none}
+ #tools{display:flex;position:fixed;z-index:4;left:12px;bottom:calc(var(--bottom) + 164px);gap:5px;direction:ltr}
+ #tools button{width:43px;height:43px;font:500 23px Arial;padding:0;border-radius:13px;background:#10111bdd}
+ body[data-mode=ticket] #tools,body:not([data-mode=eye]) #expand{display:none}
+ body[data-mode=eye] #tools{bottom:calc(var(--bottom) + 278px)}
+ article,body[data-mode=ticket] article{right:12px;width:calc(100% - 24px);max-height:45dvh;overflow:auto;bottom:calc(var(--bottom) + 34px);padding:12px;border-radius:18px;background-color:#10111af5}
+ article button,#booking{min-height:44px}
+ body[data-mode=ticket] article{transform:none;bottom:calc(var(--bottom) + 40px);background:#ff723d}
+ body.immersive #tools{bottom:var(--bottom)}
+ body.immersive :is(header,nav,article,#info,#shade){display:none}
+ #labels button{font-size:12px;min-width:24px;min-height:24px;padding:2px 4px}
+ body[data-real] h1{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ body[data-real] #showDate{font-size:12px}
+ body[data-real] #prices button{color:var(--c);border-color:var(--c)}
+}
+@media(orientation:landscape) and (max-height:550px){
+ body{font-size:12px;--bottom:6px;--top:8px}
+ header{right:max(12px,env(safe-area-inset-right));max-width:31vw}
+ nav{left:max(12px,env(safe-area-inset-left))}
+ #venue{max-width:29vw}
+ #prices{width:42%;left:auto;bottom:30px}
+ #prices b{font-size:19px}
+ #prices button{font-size:11px;min-height:40px;padding:4px}
+ aside{display:none}
+ #picker:not([hidden]){width:min(56vw,390px);bottom:8px}
+ #tools,body[data-mode=eye] #tools{bottom:12px}
+ article,body[data-mode=ticket] article{width:34%;max-height:67dvh;bottom:24px}
+ body[data-mode=eye] header{display:none}
+ #info{bottom:0}
+}
+@media(max-height:680px) and (orientation:portrait){
+ body[data-mode=sky] #tools{top:calc(var(--top) + 99px);bottom:auto;left:auto;right:12px}
+ body[data-mode=sky] header strong{display:none}
+ body[data-mode=sky] h1{font-size:26px}
+ body[data-mode=sky] #venue{max-width:48vw}
+ body[data-mode=sky] aside{bottom:calc(var(--bottom) + 103px)}
+ body[data-mode=eye] #tools{bottom:auto;top:calc(var(--top) + 100px)}
+}
+#booking{margin-bottom:6px}

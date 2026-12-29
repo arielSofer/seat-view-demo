@@ -1,0 +1,10 @@
+@font-face{font-family:Heebo;src:url(heebo.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#090a13;color:#fff;font:500 16px/1.3 Heebo,Arial;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header,footer{position:fixed;left:12px;right:12px;max-width:520px;margin-inline:auto;text-shadow:0 2px 12px #000}
+header{top:max(10px,env(safe-area-inset-top))}footer{bottom:max(10px,env(safe-area-inset-bottom));background:#10121dee;border:1px solid #393c4c;border-radius:16px;padding:12px}
+h1{font-size:22px;margin:4px 0}a{color:#ffb442}
+#hall{width:100%}
+select,button{font:inherit;min-height:44px;border-radius:10px;border:1px solid #4a4d60;background:#1b1e2c;color:#fff;padding:0 10px}
+form{display:flex;gap:8px;margin:8px 0}form select{flex:1;min-width:0}form button{background:#ff612b;border:0;font-weight:800}
+.links{display:flex;gap:12px;align-items:center;flex-wrap:wrap}small{display:block;margin-top:6px;color:#aeb1c2;font-size:12px}

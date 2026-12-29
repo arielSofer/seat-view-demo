@@ -1,0 +1,26 @@
+@font-face{font-family:Heebo;src:url(heebo.ttf)}
+*{box-sizing:border-box}body{margin:0;background:#090a13;color:white;font:500 clamp(16px,1.18vw,26px)/1.25 Heebo,Arial;overflow:hidden}
+canvas,#shade{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#shade{pointer-events:none;background:radial-gradient(ellipse at center,transparent 45%,#03030b75 100%),linear-gradient(#03030b85,transparent 23%,transparent 70%,#03030bda)}
+header,nav,#prices,aside,#tip,article,#info{position:fixed}header{top:5%;right:4%;pointer-events:none;text-shadow:0 3px 18px black}
+h1{font-size:4.5em;letter-spacing:-.055em;line-height:1;margin:0;font-weight:900}strong{display:block;color:#ffad48;letter-spacing:.12em;margin:.38em 0;font-weight:800;font-size:1.15em}
+nav{top:5%;left:4%;display:flex;gap:.5em;direction:ltr}button,aside,#tip,dialog,article{background:#0c0e18eb;border:1px solid #ffffff30;border-radius:.65em;color:white;font:inherit;padding:.6em .95em;box-shadow:0 .3em 1em #0003}button{cursor:pointer;direction:rtl}button:hover,button:focus-visible{border-color:white;filter:brightness(1.3)}
+#prices{bottom:6%;right:4%;display:flex;gap:1.5em}#prices button{padding:0;background:none;border:none;text-align:right;text-shadow:0 2px 9px black}
+b{display:block;font-weight:800;letter-spacing:-.04em;font-size:2.6em;line-height:1.1;direction:ltr;color:var(--c)}
+#info{bottom:1.2%;right:4%;padding:0;border:0;background:none;color:#ccc}
+aside{bottom:6%;left:4%;pointer-events:none}#tip{pointer-events:none;direction:rtl;display:flex;gap:.7em;align-items:center;background:#070914f5}#tip:empty{display:none}
+#labels button{position:fixed;transform:translate(-50%,-50%);padding:.17em .5em;border-radius:2em;border-color:var(--c);color:var(--c);font-weight:800;background:#060914dc}
+#labels button:hover{background:var(--c);color:black}
+body:not([data-mode=sky]) header h1{font-size:1.5em}body:not([data-mode=sky]) header strong,body:not([data-mode=sky]) #prices,body[data-mode=eye] aside,body[data-mode=ticket] aside{display:none}
+article{bottom:8%;right:4%;width:17em;padding:1em;box-shadow:0 1em 3em #0008}article b{font-size:3.5em;text-align:right}article p{background:#184233;padding:.6em;border-radius:.4em;margin:.6em 0}article button{padding:.55em;width:100%}article div{display:flex;gap:.4em;margin-top:.45em}
+.buy,body[data-mode=ticket] article{background:#ff632c;color:#140903;font-weight:800}body[data-mode=ticket] article{transform:rotate(4deg);bottom:25%;width:21em;padding:1.5em}h2{margin:0;font-size:2em}hr{border:0;border-top:2px dashed #35150888}i{display:block;height:2.4em;background:repeating-linear-gradient(90deg,#130900 0 3px,transparent 3px 5px,#130900 5px 6px,transparent 6px 9px,#130900 9px 15px,transparent 15px 18px);margin:1em 0}
+dialog{max-width:min(90vw,26em);padding:1.5em;line-height:1.55}dialog::backdrop{background:#000a}a{color:#95d9ff}
+@media(max-width:760px){body{font-size:14px}h1{font-size:3em}header{top:3%}nav{top:3%;flex-direction:column;align-items:start}nav button{padding:.45em .65em}#prices{bottom:7%;left:4%;justify-content:space-between;gap:0}aside{bottom:18%;max-width:92%}#labels button{font-size:12px;padding:.15em .4em}article,body[data-mode=ticket] article{width:92%;bottom:5%;padding:.75em}article b{font-size:2.2em}article p{margin:.3em 0}article button{padding:.42em}body:not([data-mode=sky]) header div{max-width:12em}}
+@media(max-height:550px){body{font-size:12px}article{bottom:4%}article b{font-size:2em}header{top:2%}#info{bottom:0}#labels button{font-size:10px}}
+#picker{position:fixed;bottom:7%;left:50%;transform:translateX(-50%);gap:.45em;align-items:center;display:none}
+#picker select{font:inherit;color:white;background:#10111e;border:1px solid #ffffff50;border-radius:.6em;padding:.6em}
+#picker button{background:#ff672d;color:black;font-weight:800}
+@media(max-width:760px) and (min-height:551px){#picker:not([hidden]){display:flex}#picker>*{white-space:nowrap}body:not([data-mode=sky]) header div{max-width:15em}}
+#venue{pointer-events:auto;cursor:pointer;margin-top:.4em;background:#10121ae8;color:white;border:1px solid #ffffff54;font:inherit;padding:.38em .6em;border-radius:.55em;max-width:100%}
+#venue:hover,#venue:focus-visible{border-color:#ffbb75}
+@media(max-width:760px){#venue{font-size:12px;max-width:51vw;padding:.4em .2em}#prices{gap:.6em}#prices button{font-size:.92em}}
