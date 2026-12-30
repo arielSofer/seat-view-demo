@@ -36,6 +36,7 @@ function row(e){
  actions.append(sourceLink(e));r.append(when,text,actions);return r
 }
 function draw(){
+ $('#archive').hidden=!!(q.value.trim()||kind||date.value)
  const term=norm(q.value),match=e=>[e.title,e.place,e.city].some(t=>norm(t).includes(term))
  const unique=new Map()
  const slug=['itay-levi','','eyal-golan','moshe-peretz','osher-cohen','eden-hason','sasson-ifram-shaulov','meni-ozeri','miki-geva',''][names.findIndex(n=>norm(n)===term)]

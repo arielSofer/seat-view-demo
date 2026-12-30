@@ -1,5 +1,5 @@
 import {cast} from './people.js'
-import {pipeline,coarse,reflections,rounded,surface,noise} from './gfx.js'
+import {stageArt,pipeline,coarse,reflections,rounded,surface,noise} from './gfx.js?v=438d3d70b0'
 import {venue,show} from './venues.js'
 import * as T from './three.js'
 import {sections,stage,singer,point,tau,lip} from './geometry.js'
@@ -223,36 +223,7 @@ function stars(list,size,color){
 const lights=stars(phones,.49,0xfff5e8)
 const screens=stars(phones,.17,0xffffff)
 // LED artwork and stage lighting
-const led=texture(2048,1152,(c,w,h)=>{
- c.scale(4/3,4/3);w=1536;h=864
- const g=c.createRadialGradient(768,355,225,768,355,800)
- ;['#fffcdb','#ffc579','#e65e18','#8b240d','#34101b','#140c1a'].forEach((color,i)=>g.addColorStop([0,.04,.16,.37,.7,1][i],color))
- c.fillStyle=g;c.fillRect(0,0,w,h)
- c.fillStyle='#180f17';c.beginPath();c.arc(768,355,220,0,tau);c.fill()
- for(let i=0;i<4800;i++){
-  const a=random()*tau,r=221+Math.pow(random(),3)*180
-  const x=768+Math.cos(a)*r,y=355+Math.sin(a)*r
-  c.fillStyle='rgba(255,196,96,.08)'
-  c.beginPath();c.arc(x,y,random()*10,0,tau);c.fill()
- }
- c.globalCompositeOperation='overlay'
- for(let i=0;i<3400;i++){
-  const x=random()*w,y=random()*h,r=random()*105
-  const g=c.createRadialGradient(x,y,0,x,y,r)
-  g.addColorStop(0,random()<.53?'rgba(0,0,0,.19)':'rgba(255,225,184,.17)')
-  g.addColorStop(1,'transparent');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
- }
- c.globalCompositeOperation='source-over'
- for(let i=0;i<2800;i++){
-  c.globalAlpha=random();c.fillStyle='#ffcf92';c.fillRect(random()*w,random()*h,random()*4,random()*5)
- }
- c.globalAlpha=1;c.textAlign='center';c.shadowBlur=40;c.shadowColor='#ffbb77';c.fillStyle='#fff8ed'
- c.font='900 245px Heebo,Arial';c.fillText(show?.title||'מור רביעי',768,646,1400)
- c.font='700 52px Arial';c.fillText(('LIVE IN '+venue.english).split('').join(' ') ,768,762)
- c.shadowBlur=0;c.fillStyle='rgba(8,3,7,.23)'
- for(let y=0;y<h;y+=4)c.fillRect(0,y,w,1)
- for(let x=0;x<w;x+=4)c.fillRect(x,0,1,h)
-})
+const led=texture(2048,1152,(c,w,h)=>stageArt(c,w,h,show?.title||'מור רביעי'))
 box([0,.65,-17.8],[22,1.3,10],0x120f18)
 box([0,1.29,-12.76],[22,.07,.08],0xffc470)
 mesh(new T.PlaneGeometry(stage.width,stage.height),basic('white',{map:led}),[0,6.1,stage.z])
@@ -263,7 +234,7 @@ const shine=mesh(new T.PlaneGeometry(22,6.1).rotateX(-Math.PI/2),new T.ShaderMat
   float blur=1.5+t*.42;vec3 c=vec3(0.);for(int i=-3;i<=3;i++)c+=textureLod(led,clamp(uv+vec2(0.,float(i)*.011*t*.3),.002,.998),blur).rgb;c/=7.;float edge=smoothstep(-.06,.05,uv.x)*smoothstep(1.06,.95,uv.x)*smoothstep(-.1,.03,uv.y)*smoothstep(1.2,.8,uv.y);
   float f=.07+.75*pow(1.-abs(v.y),3.);float board=.86+.14*step(.03,fract(p.x*1.6));gl_FragColor=vec4(c*edge*f*board,1.);}`}),[0,1.312,-15.75])
 shine.renderOrder=2
-const portrait=show?led:await new T.TextureLoader().loadAsync('./singer.png')
+const portrait=show?texture(768,1248,stageArt):await new T.TextureLoader().loadAsync('./singer.png')
 portrait.colorSpace=T.SRGBColorSpace
 portrait.anisotropy=4
 for(const sign of [-1,1]){
@@ -310,16 +281,16 @@ const beamTex=texture(128,256,(c,w,h)=>{
  }
 })
 for(let i=0;i<24;i++){
- const blue=i%3===0,color=blue?0x89bcff:0xff983e
+ const blue=i%3===0,color=blue?0xbcd7ef:0xffd09a
  const origin=vec((i%12-5.5)*1.86,i<12?1.5:11,-16.5)
- halo([origin.x,origin.y,origin.z+.38],5.5,color,.9)
+ halo([origin.x,origin.y,origin.z+.38],3.2,color,.66)
  const g=new T.PlaneGeometry(1,1,1,32);g.translate(0,.5,0)
  const a=g.attributes.position
  for(let j=0;j<a.count;j++)a.setX(j,a.getX(j)*(.045+.955*a.getY(j)))
  const o=mesh(g,basic(color,{...additive,side:T.DoubleSide,map:beamTex,opacity:.42}),origin.toArray())
  beams.push(o)
 }
-halo([0,6,-16],43,0xff6f20,.3)
+halo([0,6,-16],43,0xffb36c,.16)
 for(let j=0;j<12;j++){
  const a=(j+.5)*tau/12
  halo(original?point(a,17,15):[24*Math.sin(a),13,29*Math.cos(a)],16,0x669fff,.48)
@@ -437,15 +408,15 @@ export function render(t){
  const phase=t*tau/16
  audience.clock.value=phase
  distant.visible=lights.visible;embers.position.y=.36*Math.sin(phase*2)
- for(const o of beams)o.material.opacity=roof.visible?.42:.26
+ for(const o of beams)o.material.opacity=roof.visible?.32:.18
  haze.forEach((o,i)=>{o.material.opacity=.1+.05*Math.sin(i+phase*2);o.position.x=o.userData.x+Math.sin(i+phase)*1.6})
  lights.visible=screens.visible=roof.visible||camera.position.y>42
  lights.material.opacity=.62+.14*Math.sin(phase*15)
  picture.uniforms.bloom.value=roof.visible?.17:.4
  beams.forEach((o,i)=>{
-  const d=vec((i%2?1:-1)*(11+i%5*4)+8*Math.sin(phase*2+i),i<12?16:2+4*Math.cos(phase*2+i),15+i%7*4)
+  const d=vec((i%12-5.5)*(i<12?2.8:-1.3)+2*Math.sin(phase*2),i<12?18:-10, i<12?21:7)
   const side=vec().crossVectors(d,camera.position.clone().sub(o.position)).normalize()
-  o.scale.set(3.6+i%5,d.length(),1);d.normalize()
+  o.scale.set(1.65+i%4*.52,d.length(),1);d.normalize()
   o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,d,vec().crossVectors(side,d)))
  })
  picture.render(scene,camera)

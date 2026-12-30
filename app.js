@@ -3,7 +3,7 @@ import {venues,venue,show} from './venues.js'
 import * as T from './three.js'
 import {eye,view,tiers,available,example,singer} from './geometry.js'
 await document.fonts.load('900 120px Heebo')
-const {camera,renderer,roof,highlight,clearSeats,render,focus,resize:setSize}=await import('./world.js')
+const {camera,renderer,roof,highlight,clearSeats,render,focus,resize:setSize}=await import('./world.js?v=438d3d70b0')
 const $=q=>document.querySelector(q),v=p=>new T.Vector3(...p)
 const selector=$('#venue')
 selector.replaceChildren(...venues.map(v=>new Option(v.name+' · '+v.city,v.id,v===venue,v===venue)))
@@ -143,10 +143,10 @@ function ui(){
   btn.textContent='שינוי מושב';btn.onclick=()=>manual('section',s)
   card.append(summary,note,link,btn)
  }else if(mode==='ticket'){
-  card.innerHTML='<h2>אתם בפנים!</h2>מור רביעי · '+venue.name+'<hr>'+title+'<br>זוג כרטיסים · '+total+'<i></i>כרטיס הדגמה בלבד'
+  card.innerHTML='<h2>כרטיס לדוגמה</h2>מור רביעי · '+venue.name+'<hr>'+title+'<br>זוג כרטיסים · '+total+'<i></i>כרטיס הדגמה בלבד'
  }else{
   const {distance,blocked}=view(seat)
-  card.innerHTML=title+'<b style="--c:'+s.color+'">'+money(s.price)+'</b>לכרטיס · כ־'+Math.round(distance)+' מ׳ מהזמרת<p '+(blocked>25?'style="background:#712820"':'')+'>'+(blocked>25?'ראות מוגבלת · '+Math.round(blocked)+'% מהמסך מוסתר':blocked>=1?'הסתרה חלקית · '+Math.round(blocked)+'% מהמסך':'✓ אין הסתרה מראשים סמוכים (קהל עומד לא נבדק)')+'</p><button class="buy">הדמיית כרטיס לזוג · '+total+'</button><div><button id="change">שינוי מושב</button><button id="front">'+(s.level===2?'כל האזורים':'שורה ראשונה')+'</button></div>'
+  card.innerHTML=title+'<b style="--c:'+s.color+'">'+money(s.price)+'</b>לכרטיס · כ־'+Math.round(distance)+' מ׳ מהזמרת<p '+(blocked>25?'style="background:#712820"':'')+'>'+(blocked>25?'ראות מוגבלת · '+Math.round(blocked)+'% מהמסך מוסתר':blocked>=1?'הסתרה חלקית · '+Math.round(blocked)+'% מהמסך':'קו ראייה פנוי במודל · קהל עומד לא נבדק')+'</p><button class="buy">הדמיית כרטיס לזוג · '+total+'</button><div><button id="change">שינוי מושב</button><button id="front">'+(s.level===2?'כל האזורים':'שורה ראשונה')+'</button></div>'
   $('.buy').onclick=()=>manual('ticket',s,seat)
   $('#change').onclick=()=>manual('section',s)
   $('#front').onclick=()=>s.level===2?manual('sky'):manual('eye',example(2).section,example(2))

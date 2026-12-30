@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import {past} from './past.js'
 import {figure} from './people.js'
-import {pipeline,coarse,halton,rnd,canvas,surface,noise,reflections,rounded} from './gfx.js'
+import {stageArt,pipeline,coarse,halton,rnd,canvas,surface,noise,reflections,rounded} from './gfx.js?v=438d3d70b0'
 const $=s=>document.querySelector(s),params=new URLSearchParams(location.search)
 const halls=await (await fetch('api/halls.json')).json()
 const hall=halls.find(h=>h.id===params.get('hall'))||halls[0]
@@ -232,7 +232,7 @@ for(const z of rows3)truss([-half,rig-.35,z],[half,rig-.35,z],park?.5:.32)
 if(!indoor){for(const s of [-1,1]){truss([s*half,0,frontZ],[s*half,rig,frontZ],park?.6:.4);truss([s*half,0,-deep+.6],[s*half,rig,-deep+.6],park?.6:.4)}
  if(park){const roof=box([0,rig+.6,-deep/2],[stageWidth+5,.25,deep+3],black,true,stageSet);roof.rotation.x=-.05}}
 // Moving heads, with lenses that bloom.
-const HUES=[[0xffd9a6,0xff5f7d,0x5b7cff,0xffb057],[0xffe0b5,0x3fc8ff,0x9a62ff,0xff8a4a],[0xffd6a0,0xff7a3d,0xff4470,0x6fa0ff]]
+const HUES=[[0xffe5c6,0xffc58e,0xb4cfea,0xffedcc],[0xfff0dc,0xd1e5ff,0xffcd97,0x91aecb],[0xffdfb8,0xf5b37e,0xffebda,0xb6cde2]]
 const title0=old?.title||hall.name,hues=HUES[[...title0].reduce((a,c)=>a+c.charCodeAt(0),0)%3]
 const lamps=[],nLamp=park?10:7
 for(const [row,z] of rows3.entries())for(let i=0;i<nLamp;i++){
@@ -249,13 +249,13 @@ for(const l of lamps){
 many(new T.CylinderGeometry(.12,.16,.36,16),gear,heads,stageSet,true);many(new T.CylinderGeometry(.13,.13,.03,18),new T.MeshBasicMaterial(),lens,stageSet)
 // Beams: brighter along the axis, fading with distance, with slow haze.
 const beamMat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{power:{value:1}},
- vertexShader:'attribute vec3 tint;varying vec3 vN,vV,vT,vP;varying float vL;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vL=.5-position.y;vN=normalize(mat3(instanceMatrix)*normal);vV=normalize(cameraPosition-w.xyz);vT=tint;vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
- fragmentShader:'uniform float power;varying vec3 vN,vV,vT,vP;varying float vL;void main(){float a=pow(abs(dot(normalize(vN),normalize(vV))),2.6);float h=.72+.28*sin(vP.x*1.3+sin(vP.y*1.7)*1.4+vP.z*.8)*sin(vP.y*2.1+vP.z*1.1);gl_FragColor=vec4(vT*a*h*power*exp(-vL*2.6)*(1.-smoothstep(.8,1.,vL)),1.);}'})
+ vertexShader:'attribute vec3 tint;varying vec3 vN,vV,vT,vP;varying float vL;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vL=.5-position.y;vN=normalize(transpose(inverse(mat3(instanceMatrix)))*normal);vV=normalize(cameraPosition-w.xyz);vT=tint;vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
+ fragmentShader:'uniform float power;varying vec3 vN,vV,vT,vP;varying float vL;void main(){float a=pow(abs(dot(normalize(vN),normalize(vV))),4.2);float h=.72+.28*sin(vP.x*1.3+sin(vP.y*1.7)*1.4+vP.z*.8)*sin(vP.y*2.1+vP.z*1.1);gl_FragColor=vec4(vT*a*h*power*exp(-vL*2.6)*(1.-smoothstep(.8,1.,vL)),1.);}'})
 {
  const g=new T.CylinderGeometry(.13,1,1,36,1,true),tint=[],list=[],used=lamps.filter((l,i)=>l.row!==1||i%2===0)
  for(const l of used){
   const d=l.aim.clone().sub(l.p),len=l.row===2?d.length()*1.5:d.length();d.normalize();const e=new T.Euler().setFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,-1,0),d)),r=len*(l.row===2?.055:.1)
-  list.push([l.p.clone().addScaledVector(d,len/2+.2).toArray(),[e.x,e.y,e.z],[r,len,r]]);tint.push(...l.color.clone().multiplyScalar(l.row===2?.34:.13).toArray())
+  list.push([l.p.clone().addScaledVector(d,len/2+.2).toArray(),[e.x,e.y,e.z],[r,len,r]]);tint.push(...l.color.clone().multiplyScalar(l.row===2?.19:.09).toArray())
  }
  g.setAttribute('tint',new T.InstancedBufferAttribute(new Float32Array(tint),3));const o=many(g,beamMat,list);o.receiveShadow=false;o.renderOrder=5
 }
@@ -265,18 +265,10 @@ box([0,screenY,screenZ-.12],[screenW+.24,screenH+.24,.16],black,true,stageSet)
 const sideScreens=park?[-1,1].map(s=>{box([s*(stageWidth/2+6.4),6.6,-1.2],[8.4,5,.3],black,true,stageSet);truss([s*(stageWidth/2+2.6),0,-1.4],[s*(stageWidth/2+2.6),10.4,-1.4],.5);truss([s*(stageWidth/2+10.2),0,-1.4],[s*(stageWidth/2+10.2),10.4,-1.4],.5);truss([s*(stageWidth/2+2.6),10,-1.4],[s*(stageWidth/2+10.2),10,-1.4],.5);return mesh(new T.PlaneGeometry(8.1,4.7),wall.material,[s*(stageWidth/2+6.4),6.6,-1.03],false,stageSet)}):[]
 const mean=new T.Color(hues[1]).lerp(new T.Color(hues[2]),.45)
 function marquee(text){
- const w=1536,art=h=>{const c=canvas(w,h,g=>{
-  const css=(v,k=1)=>'#'+new T.Color(v).multiplyScalar(k).getHexString(),f=g.createLinearGradient(0,0,w,h);f.addColorStop(0,css(hues[2],.16));f.addColorStop(.5,css(hues[1],.3));f.addColorStop(1,css(hues[3],.34));g.fillStyle=f;g.fillRect(0,0,w,h)
-  g.globalCompositeOperation='lighter'
-  for(let i=0;i<26;i++){const a=-Math.PI*(i+.5)/26+rnd()*.05,x=w/2,y=h*1.12;g.save();g.translate(x,y);g.rotate(a);const k=g.createLinearGradient(0,0,w*.8,0);k.addColorStop(0,css(hues[i%3+1],.5));k.addColorStop(1,'transparent');g.fillStyle=k;g.globalAlpha=.25+rnd()*.3;g.beginPath();g.moveTo(0,0);g.lineTo(w*.8,-14-rnd()*26);g.lineTo(w*.8,14+rnd()*26);g.fill();g.restore()}
-  for(let i=0;i<130;i++){const r=4+rnd()**3*h*.17,x=rnd()*w,y=rnd()*h,k=g.createRadialGradient(x,y,r*.1,x,y,r);k.addColorStop(0,css(hues[i%4],.5));k.addColorStop(.82,css(hues[i%4],.34));k.addColorStop(1,'transparent');g.globalAlpha=.1+rnd()*.3;g.fillStyle=k;g.fillRect(x-r,y-r,r*2,r*2)}
-  g.globalAlpha=1;g.globalCompositeOperation='source-over'
-  const calm=g.createRadialGradient(w/2,h/2,h*.1,w/2,h/2,w*.52);calm.addColorStop(0,'rgba(6,5,16,.74)');calm.addColorStop(.6,'rgba(6,5,16,.5)');calm.addColorStop(1,'rgba(6,5,16,.12)');g.fillStyle=calm;g.fillRect(0,0,w,h)
-  g.textAlign='center';g.textBaseline='middle';g.direction='rtl';let size=h*.44;do g.font='900 '+(size-=6)+'px Heebo,Arial';while(g.measureText(text).width>w*.88&&size>34)
-  g.shadowColor=css(hues[1]);g.shadowBlur=34;g.fillStyle='#fff';g.fillText(text,w/2,h/2);g.shadowBlur=0
-  g.fillStyle='rgba(0,0,0,.13)';for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1.3);for(let x=0;x<w;x+=4)g.fillRect(x,0,1.3,h)
+ const w=1536,art=(h,label=text)=>{const c=canvas(w,h,g=>{
+  stageArt(g,w,h,label)
  });const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return new T.MeshBasicMaterial({map:t,color:new T.Color(1.12,1.12,1.12)})}
- wall.material=art(Math.round(w*screenH/screenW));if(park){const m=art(Math.round(w*4.7/8.1));sideScreens.forEach(o=>o.material=m)}
+ wall.material=art(Math.round(w*screenH/screenW));if(park){const m=art(Math.round(w*4.7/8.1),'');sideScreens.forEach(o=>o.material=m)}
  dirty()
 }
 // Performer and instruments: generic figures, not a likeness.

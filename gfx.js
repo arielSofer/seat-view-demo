@@ -102,3 +102,32 @@ export function rounded(w,h,d,r,curve=4,bevel=2,b=Math.min(.025,d/3)){
  const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*2,uv.getY(i)*2)
  return g
 }
+
+// A static LED backdrop, generated once so it adds no work to the render loop.
+export function stageArt(g,w,h,title=''){
+ const sky=g.createLinearGradient(0,0,0,h)
+ ;['#07111b','#233645','#ac7960','#ffcf8e','#362126'].forEach((c,i)=>sky.addColorStop(i/4,c))
+ g.fillStyle=sky;g.fillRect(0,0,w,h)
+ const sun=g.createRadialGradient(w*.67,h*.68,0,w*.67,h*.68,h*.68)
+ sun.addColorStop(0,'#fff6d9');sun.addColorStop(.28,'#ffa45985');sun.addColorStop(1,'#ff954000')
+ g.fillStyle=sun;g.fillRect(0,0,w,h)
+ // Backlit ridges at successive depths, with a repeatable fine silhouette.
+ ;['#986352','#71474a','#46333c','#262532','#101621','#060b12'].forEach((tone,j)=>{
+  g.fillStyle=tone;g.beginPath();g.moveTo(0,h)
+  for(let x=0;x<=w;x++){
+   const u=x/w
+   let y=.61+j*.066-.28*Math.abs(u-.65)
+   for(let k=1;k<1024;k*=2)y+=.064*Math.sin(u*k*7+j*29+k*31)/k**.75
+   g.lineTo(x,y*h)
+  }
+  g.lineTo(w,h);g.fill()
+ })
+ if(title){
+  g.direction='rtl';g.textAlign='center';g.textBaseline='middle'
+  g.font='500 '+Math.min(w*.084,h*.19)+'px Heebo,Arial'
+  g.fillStyle='#fffaf3';g.fillText(title,w*.5,h*.31,w*.78)
+ }
+ g.fillStyle='#05080e30'
+ for(let i=0;i<h;i+=4)g.fillRect(0,i,w,1)
+ for(let i=0;i<w;i+=4)g.fillRect(i,0,1,h)
+}
