@@ -3,7 +3,7 @@ import {venues,venue,show} from './venues.js'
 import * as T from './three.js'
 import {eye,view,tiers,available,example,singer} from './geometry.js'
 await document.fonts.load('900 120px Heebo')
-const {camera,renderer,roof,highlight,clearSeats,render}=await import('./world.js')
+const {camera,renderer,roof,highlight,clearSeats,render,focus,resize:setSize}=await import('./world.js')
 const $=q=>document.querySelector(q),v=p=>new T.Vector3(...p)
 const selector=$('#venue')
 selector.replaceChildren(...venues.map(v=>new Option(v.name+' · '+v.city,v.id,v===venue,v===venue)))
@@ -53,8 +53,15 @@ function pose(){
  const cam=new T.PerspectiveCamera();cam.position.copy(pos);cam.lookAt(aim)
  return {pos,q:cam.quaternion,fov}
 }
+// Slow devices step down to fewer pixels.
+let quality=2,slow=0,lastFrame=0
+function pace(now){
+ const d=now-lastFrame;lastFrame=now
+ if(d>48&&d<1000&&!state.flight)slow++;else slow=Math.max(0,slow-2)
+ if(slow>24&&quality>1){quality=Math.max(1,quality*.8);slow=0;setSize(quality)}
+}
 function resize(){
- resetView();renderer.setPixelRatio(Math.min(compact()?1.35:1.65,devicePixelRatio));renderer.setSize(innerWidth,innerHeight,false)
+ resetView();setSize(quality=Math.min(quality,2,devicePixelRatio))
  camera.aspect=innerWidth/innerHeight
  const p=pose();camera.position.copy(p.pos);camera.quaternion.copy(p.q);camera.fov=p.fov;camera.updateProjectionMatrix();camera.updateMatrixWorld()
  state.flight=null;update(1);layout()
@@ -95,7 +102,7 @@ function go(mode,section=null,seat=null,duration=1150){
 function update(p){
  const {section:s,seat,mode}=state
  roof.visible=(mode==='eye'||mode==='ticket')&&camera.position.y<19
- clearSeats(s,seat,p)
+ focus(s);clearSeats(s,seat,p)
 }
 const picker=$('#picker'),[rowList,pairList]=picker.querySelectorAll('select')
 function populate(s){
@@ -226,7 +233,7 @@ function frame(now){
   update(p)
   if(t===1){state.flight=null;layout()}
  }
- render(now/1000);requestAnimationFrame(frame)
+ pace(now);render(now/1000);requestAnimationFrame(frame)
 }
 onresize=resize;resize();update(1);ui();requestAnimationFrame(frame)
 const params=new URLSearchParams(location.search),s=available.find(s=>s.id===params.get('section'))

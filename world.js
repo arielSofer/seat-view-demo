@@ -1,9 +1,12 @@
 import {cast} from './people.js'
+import {pipeline,coarse,reflections,rounded,surface,noise} from './gfx.js'
 import {venue,show} from './venues.js'
 import * as T from './three.js'
 import {sections,stage,singer,point,tau,lip} from './geometry.js'
 export const scene=new T.Scene(),camera=new T.PerspectiveCamera(46,1,.04,600)
-export const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true})
+export const renderer=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:false,powerPreference:'high-performance'})
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false
+const picture=pipeline(renderer,{samples:coarse?2:4,bloom:.3,threshold:.72,film:false,vignette:.1,exposure:1.12})
 scene.background=new T.Color(0x0c1020)
 scene.fog=new T.FogExp2(0x161422,.005)
 const vec=(...p)=>new T.Vector3(...p),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,8,6)
@@ -20,7 +23,7 @@ function texture(w,h,draw){
 }
 const glow=texture(128,128,c=>{
  let g=c.createRadialGradient(64,64,0,64,64,64)
- for(const [t,a] of [[0,1],[.05,.8],[.2,.26],[.55,.07],[1,0]])g.addColorStop(t,'rgba(255,255,255,'+a+')')
+ for(const [t,a] of [[0,1],[.05,.68],[.2,.11],[.55,.012],[1,0]])g.addColorStop(t,'rgba(255,255,255,'+a+')')
  c.fillStyle=g;c.fillRect(0,0,128,128)
 })
 const additive={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
@@ -28,21 +31,36 @@ function halo(p,size,color,opacity=1){
  const o=new T.Sprite(new T.SpriteMaterial({map:glow,color,opacity,...additive}))
  o.position.set(...p);o.scale.setScalar(size);scene.add(o);return o
 }
+// Poured concrete: grain, stains and form lines computed from the position in the hall.
+const concrete=new T.MeshStandardMaterial({color:0xffffff,roughness:.93,side:T.DoubleSide})
+concrete.onBeforeCompile=s=>{
+ s.vertexShader='varying vec3 cp;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  vec4 cw=vec4(position,1.);
+  #ifdef USE_INSTANCING
+   cw=instanceMatrix*cw;
+  #endif
+  cp=(modelMatrix*cw).xyz;`)
+ s.fragmentShader=`varying vec3 cp;float ch(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+  float cn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z);}
+ `+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=.62+.3*cn(cp*1.3)+.24*cn(cp*7.)+.2*cn(cp*43.);')
+}
 function batch(g,items,lit=false){
- let obj=new T.InstancedMesh(g,lit?new T.MeshLambertMaterial():basic('white'),items.length),temp=new T.Object3D()
+ let obj=new T.InstancedMesh(g,lit.isMaterial?lit:lit?new T.MeshLambertMaterial():basic('white'),items.length),temp=new T.Object3D()
  items.forEach(([p,size,color,a=0],i)=>{
   temp.position.set(...p);temp.rotation.y=a;temp.scale.set(...size);temp.updateMatrix()
   obj.setMatrixAt(i,temp.matrix);obj.setColorAt(i,new T.Color(color))
  })
  scene.add(obj);return obj
 }
-function strip(start,end,path,color,steps=100){
+function strip(start,end,path,color,steps=100,lit=null){
  const v=[]
  for(let i=0;i<=steps;i++)v.push(...path(start+(end-start)*i/steps))
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3))
  let idx=[]
- for(let i=0;i<steps*2;i+=2)idx.push(i,i+1,i+2,i+1,i+2,i+3)
- g.setIndex(idx);return mesh(g,basic(color,{side:T.DoubleSide}))
+ for(let i=0;i<steps*2;i+=2)idx.push(i,i+1,i+2,i+2,i+1,i+3)
+ g.setIndex(idx)
+ if(lit){g.computeVertexNormals();const n=(steps+1)*2,c=new T.Color(color),col=new Float32Array(n*3);for(let i=0;i<n;i++)c.toArray(col,i*3);g.setAttribute('color',new T.BufferAttribute(col,3));const o=mesh(g,lit);o.receiveShadow=true;return o}
+ return mesh(g,basic(color,{side:T.DoubleSide}))
 }
 function ring(d,y,h,color,d2=d){return strip(0,tau,a=>[...point(a,d,y),...point(a,d2,y+h)],color,160)}
 // The closed roof is cut away for navigation. The signed section shows a
@@ -99,32 +117,32 @@ else {
  else box([0,-.16,0],[w*2,.3,h*2],0x171421)
 }
 if(original)mesh(new T.CircleGeometry(30,120),basic(0x171421)).rotation.x=-Math.PI/2
-const key=new T.DirectionalLight(0xffc398,2.4);key.position.set(0,15,-25);scene.add(key,new T.HemisphereLight(0xffedee,0x9198ce,1.25))
+const key=new T.DirectionalLight(0xffc398,2.4);key.position.set(-6,30,-18);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0005;key.shadow.normalBias=.02;Object.assign(key.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:2,far:90});scene.add(key,key.target,new T.HemisphereLight(0xffedee,0x9198ce,1.25))
 const phones=[],persons=[],chairs=[],trim=[]
 function person(x,y,z,h,a){
  const standing=h>1.4
  persons.push({x,y,z,h,a:standing?Math.atan2(x,z+14):a,standing})
  if(random()<.21)phones.push(x+.18,y+h+.05+random()*.29,z)
 }
-const steps=[]
+const steps=[],terrace=concrete.clone();terrace.vertexColors=true;terrace.onBeforeCompile=concrete.onBeforeCompile
 for(const s of sections){
  if(s.lines){
   for(const {pos:[x,y,z],length} of s.lines){
-   steps.push([[x,y/2,z],[length,y,.84],0x272333,s.angle])
+   steps.push([[x,y/2,z],[length,y,.84],0x4a4752,s.angle])
    for(const sign of [-1,1]){
     const t=sign*length/2
-    trim.push([[x+t*Math.cos(s.angle),y+.025,z-t*Math.sin(s.angle)],[.09,.05,.78],s.open?0xf7ad57:0x594445,s.angle])
+    trim.push([[x+t*Math.cos(s.angle),y+.025,z-t*Math.sin(s.angle)],[.045,.05,.78],s.open?0xf7ad57:0x594445,s.angle])
    }
   }
  }else if(s.level!==2){
  const arc=tau/24-.012
  for(let r=0;r<s.rows;r++){
   let d=s.start+r*.8,y=s.y+r*s.rise
-  strip(s.angle-arc,s.angle+arc,a=>[...point(a,d-.4,y),...point(a,d+.4,y)],0x282534,20)
-  strip(s.angle-arc,s.angle+arc,a=>[...point(a,d-.4,y),...point(a,d-.4,y-s.rise)],0x13131b,20)
+  strip(s.angle-arc,s.angle+arc,a=>[...point(a,d-.4,y),...point(a,d+.4,y)],0x4b4853,20,terrace)
+  strip(s.angle-arc,s.angle+arc,a=>[...point(a,d-.4,y),...point(a,d-.4,y-s.rise)],0x34323c,20,terrace)
   for(const sign of [-1,1]){
    let a=s.angle+sign*(arc-.016)
-   trim.push([point(a,d,y+.02),[.2,.04,.69],s.open?0xe59452:0x594445,a])
+   trim.push([point(a,d,y+.02),[.05,.04,.69],s.open?0xe59452:0x594445,a])
   }
  }
  }
@@ -136,7 +154,7 @@ for(const s of sections){
   chairs.push([[x,y+.43,z],[.45,.1,.42],tint,a],[[x+.19*Math.sin(a),y+.69,z+.19*Math.cos(a)],[.45,.49,.09],tint,a])
  }
 }
-if(steps.length)batch(cube,steps)
+if(steps.length)batch(cube,steps,concrete).receiveShadow=true
 batch(cube,trim)
 for(let z=-6.1;z<25;z+=.47)for(let x=-13;x<13;x+=.46){
  if(original?(x/13.1)**2+(z/25)**2<1:Math.abs(x)<10.7&&z<(holon?16:19))person(x+random()*.16,0,z+random()*.18,1.55+random()*.32,0)
@@ -155,7 +173,7 @@ for(let i=0;i<corners.count;i++){
  corners.setXYZ(i,...base.toArray())
  shell.attributes.normal.setXYZ(i,...normal.toArray())
 }
-const seating=batch(matchMedia("(pointer:coarse)").matches?cube:shell,chairs,true)
+const seating=batch(coarse?cube:shell,chairs,true)
 // Fixed chair supports, upholstery seams and arm rests.
 const supports=[]
 for(const s of sections)for(const seat of s.seats){
@@ -163,7 +181,30 @@ for(const s of sections)for(const seat of s.seats){
  supports.push([[x,y+.22,z],[.089,.42,.094],0x15141c,a])
  for(const sign of [-1,1])supports.push([[x+sign*.224*Math.cos(a),y+.61,z-sign*.224*Math.sin(a)],[.032,.047,.37],0x23232e,a])
 }
-batch(cube,supports,true)
+const under=batch(cube,supports,true)
+// The chosen section gets full upholstered chairs instead of the distant ones.
+const most=Math.max(...sections.map(s=>s.seats.length)),weave=surface(256,g=>noise(g,256,'#dedede',.2,14000),g=>{for(let y=0;y<256;y+=4)for(let x=0;x<256;x+=4){g.fillStyle=(x/4+y/4)%2?'#a5a5a5':'#5f5f5f';g.fillRect(x,y,4,4)}},1.1)
+const fabric=new T.MeshStandardMaterial({...weave(2,2),roughness:.88}),plastic=new T.MeshStandardMaterial({color:0x25252d,roughness:.36,metalness:.1})
+fabric.envMap=plastic.envMap=reflections(renderer);fabric.envMapIntensity=.25;plastic.envMapIntensity=.6
+const part=(g,m)=>{const o=new T.InstancedMesh(g,m,most);o.count=0;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;scene.add(o);return o}
+const c1=coarse?3:5,b1=coarse?1:2
+const pans=part(rounded(.46,.46,.12,.09,c1,b1).rotateX(-Math.PI/2).translate(0,.43,0),fabric)
+const backs=part(rounded(.45,.54,.09,.12,c1,b1).rotateX(.14).translate(0,.74,.21),fabric)
+const chairParts=[pans,backs,part(rounded(.46,.56,.03,.12,c1,b1).translate(0,0,.062).rotateX(.14).translate(0,.72,.21),plastic),part(rounded(.05,.36,.035,.018,c1,1,.008).rotateX(-Math.PI/2).translate(.252,.63,.02),plastic),part(new T.BoxGeometry(.04,.6,.09).translate(.252,.32,.12),plastic)]
+let focused=null;const wholeSeats=seating.instanceMatrix.array.slice(),wholeUnder=under.instanceMatrix.array.slice()
+export function focus(section){
+ if(section===focused)return
+ focused=section
+ for(const [o,all,n] of [[seating,wholeSeats,2],[under,wholeUnder,3]]){
+  o.instanceMatrix.array.set(all)
+  if(section)for(const s of section.seats)o.instanceMatrix.array.fill(0,s.index*n*16,(s.index+1)*n*16)
+  o.instanceMatrix.needsUpdate=true
+ }
+ const d=new T.Object3D(),list=section?.seats||[]
+ list.forEach((s,i)=>{s.detail=i;d.position.set(s.x,s.y,s.z);d.rotation.y=s.a;d.updateMatrix();for(const o of chairParts)o.setMatrixAt(i,d.matrix);const c=new T.Color(s.free?s.section.color:'#3a3850');pans.setColorAt(i,c);backs.setColorAt(i,c)})
+ for(const o of chairParts){o.count=list.length;o.instanceMatrix.needsUpdate=true;if(o.instanceColor)o.instanceColor.needsUpdate=true}
+ if(section){key.target.position.set(...section.center);key.position.set(section.center[0]-7,section.center[1]+34,section.center[2]-17);renderer.shadowMap.needsUpdate=true}
+}
 export function highlight(s,on){
  if(!s)return
  for(const seat of s.seats||[s,s.pair]){
@@ -172,6 +213,8 @@ export function highlight(s,on){
   for(let k=0;k<2;k++)seating.setColorAt(seat.index*2+k,color)
  }
  seating.instanceColor.needsUpdate=true
+ for(const seat of s.seats||[s,s.pair])if(seat.section===focused&&seat.detail!=null){const c=new T.Color(on?'#ffffff':seat.free?seat.section.color:'#3a3850');pans.setColorAt(seat.detail,c);backs.setColorAt(seat.detail,c)}
+ if(focused)pans.instanceColor.needsUpdate=backs.instanceColor.needsUpdate=true
 }
 function stars(list,size,color){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(list,3))
@@ -180,7 +223,8 @@ function stars(list,size,color){
 const lights=stars(phones,.49,0xfff5e8)
 const screens=stars(phones,.17,0xffffff)
 // LED artwork and stage lighting
-const led=texture(1536,864,(c,w,h)=>{
+const led=texture(2048,1152,(c,w,h)=>{
+ c.scale(4/3,4/3);w=1536;h=864
  const g=c.createRadialGradient(768,355,225,768,355,800)
  ;['#fffcdb','#ffc579','#e65e18','#8b240d','#34101b','#140c1a'].forEach((color,i)=>g.addColorStop([0,.04,.16,.37,.7,1][i],color))
  c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -212,6 +256,13 @@ const led=texture(1536,864,(c,w,h)=>{
 box([0,.65,-17.8],[22,1.3,10],0x120f18)
 box([0,1.29,-12.76],[22,.07,.08],0xffc470)
 mesh(new T.PlaneGeometry(stage.width,stage.height),basic('white',{map:led}),[0,6.1,stage.z])
+ // The stage floor mirrors the LED wall: each pixel traces its reflected ray to the screen.
+const shine=mesh(new T.PlaneGeometry(22,6.1).rotateX(-Math.PI/2),new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{led:{value:led},wall:{value:new T.Vector4(stage.width,stage.height,6.1,stage.z)}},
+ vertexShader:'varying vec3 p;void main(){p=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
+ fragmentShader:`uniform sampler2D led;uniform vec4 wall;varying vec3 p;void main(){vec3 v=normalize(p-cameraPosition);v.y=-v.y;float t=(wall.w-p.z)/v.z;if(t<0.)discard;vec3 h=p+v*t;vec2 uv=vec2(h.x/wall.x+.5,(h.y-wall.z)/wall.y+.5);
+  float blur=1.5+t*.42;vec3 c=vec3(0.);for(int i=-3;i<=3;i++)c+=textureLod(led,clamp(uv+vec2(0.,float(i)*.011*t*.3),.002,.998),blur).rgb;c/=7.;float edge=smoothstep(-.06,.05,uv.x)*smoothstep(1.06,.95,uv.x)*smoothstep(-.1,.03,uv.y)*smoothstep(1.2,.8,uv.y);
+  float f=.07+.75*pow(1.-abs(v.y),3.);float board=.86+.14*step(.03,fract(p.x*1.6));gl_FragColor=vec4(c*edge*f*board,1.);}`}),[0,1.312,-15.75])
+shine.renderOrder=2
 const portrait=show?led:await new T.TextureLoader().loadAsync('./singer.png')
 portrait.colorSpace=T.SRGBColorSpace
 portrait.anisotropy=4
@@ -255,7 +306,7 @@ for(const sign of [-1,1])for(let j=0;j<4;j++){
 const beams=[]
 const beamTex=texture(128,256,(c,w,h)=>{
  for(let x=0;x<w;x++)for(let y=0;y<h;y++){
- c.fillStyle='rgba(255,255,255,'+(Math.sin(Math.PI*x/w)**3*(1-y/h)**1.55)+')';c.fillRect(x,y,1,1)
+ c.fillStyle='rgba(255,255,255,'+(Math.sin(Math.PI*x/w)**4*(1-y/h)**2.4)+')';c.fillRect(x,y,1,1)
  }
 })
 for(let i=0;i<24;i++){
@@ -268,7 +319,7 @@ for(let i=0;i<24;i++){
  const o=mesh(g,basic(color,{...additive,side:T.DoubleSide,map:beamTex,opacity:.42}),origin.toArray())
  beams.push(o)
 }
-halo([0,6,-16],43,0xff6f20,.66)
+halo([0,6,-16],43,0xff6f20,.3)
 for(let j=0;j<12;j++){
  const a=(j+.5)*tau/12
  halo(original?point(a,17,15):[24*Math.sin(a),13,29*Math.cos(a)],16,0x669fff,.48)
@@ -380,18 +431,26 @@ ring(26,14,.18,0xffb05b);ring(26,10,.17,0x80b8ff)
 export function render(t){
  outside.visible=!roof.visible
  walls.scale.y=roof.visible?1.25:(holon?.56:.38)
- seating.material.color.setScalar(roof.visible?.12:1)
+ for(const m of [seating.material,terrace,concrete,fabric])m.color.setScalar(roof.visible?.12:1)
+ plastic.color.setHex(roof.visible?0x08080b:0x25252d)
+ scene.fog.density=roof.visible?.005:Math.min(.005,.62/camera.position.length())
  const phase=t*tau/16
  audience.clock.value=phase
  distant.visible=lights.visible;embers.position.y=.36*Math.sin(phase*2)
- haze.forEach((o,i)=>{o.material.opacity=.13+.065*Math.sin(i+phase*2);o.position.x=o.userData.x+Math.sin(i+phase)*1.6})
+ for(const o of beams)o.material.opacity=roof.visible?.42:.26
+ haze.forEach((o,i)=>{o.material.opacity=.1+.05*Math.sin(i+phase*2);o.position.x=o.userData.x+Math.sin(i+phase)*1.6})
  lights.visible=screens.visible=roof.visible||camera.position.y>42
- lights.material.opacity=.8+.18*Math.sin(phase*15)
+ lights.material.opacity=.62+.14*Math.sin(phase*15)
+ picture.uniforms.bloom.value=roof.visible?.17:.4
  beams.forEach((o,i)=>{
   const d=vec((i%2?1:-1)*(11+i%5*4)+8*Math.sin(phase*2+i),i<12?16:2+4*Math.cos(phase*2+i),15+i%7*4)
   const side=vec().crossVectors(d,camera.position.clone().sub(o.position)).normalize()
   o.scale.set(3.6+i%5,d.length(),1);d.normalize()
   o.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(side,d,vec().crossVectors(side,d)))
  })
- renderer.render(scene,camera)
+ picture.render(scene,camera)
+}
+export function resize(ratio){
+ const w=Math.round(innerWidth*ratio),h=Math.round(innerHeight*ratio)
+ renderer.setPixelRatio(1);renderer.setSize(w,h,false);picture.size(w,h)
 }

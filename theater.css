@@ -8,3 +8,10 @@ h1{font-size:22px;margin:4px 0}a{color:#ffb442}
 select,button{font:inherit;min-height:44px;border-radius:10px;border:1px solid #4a4d60;background:#1b1e2c;color:#fff;padding:0 10px}
 form{display:flex;gap:8px;margin:8px 0}form select{flex:1;min-width:0}form button{background:#ff612b;border:0;font-weight:800}
 .links{display:flex;gap:12px;align-items:center;flex-wrap:wrap}small{display:block;margin-top:6px;color:#aeb1c2;font-size:12px}
+details summary{cursor:pointer;color:#aeb1c2;font-size:12px;padding:8px 0 0;width:max-content}
+body[data-mode=eye] #hall{display:none}
+body[data-mode=eye] h1{font-size:17px}
+body[data-mode=eye] #event{font-size:14px}
+header::before{content:"";position:fixed;inset:0 0 auto;height:150px;z-index:-1;pointer-events:none;background:linear-gradient(#05060ccc,#05060c00)}
+footer{backdrop-filter:blur(14px);background:#0c0e18c7}
+@media(min-width:900px){header{margin-inline:0 0;left:auto;right:24px}footer{margin-inline:0;left:auto;right:24px;bottom:24px;max-width:430px}}
