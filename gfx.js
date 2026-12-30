@@ -136,9 +136,9 @@ export function stageArt(g,w,h,title=''){
 // the piping and around the edge, to the back centre. Local front is +Z.
 export function upholstery(kind,w,h,d,segments=32){
  const pan=kind==='pan',shell=kind==='shell',rigid=shell||kind==='moulded'
- const profile=rigid?[[0,1],[.42,1],[.78,1],[.95,1],[1,.55],[1,-.6],[.96,-1],[.74,-1],[.4,-1],[0,-1]]:
+ const profile=rigid?[[0,1],[.42,1],[.78,1],[.95,1],[1,.55],[1,0],[1,-.6],[.96,-1],[.74,-1],[.4,-1],[0,-1]]:
  [[0,.93],[.23,.95],[.49,1],[.73,1.04],[.82,1],[.855,.89],[.88,1.01],[.91,1],[.96,.85],[.99,.58],[1,.17],[.99,-.5],[.95,-.87],[.84,-1],[.54,-1],[.25,-1],[0,-1]]
- const points=[],uv=[],idx=[]
+ const points=[],uv=[],idx=[],shading=[]
  let last
  profile.forEach(([r,t],j)=>{
   const start=points.length/3
@@ -149,7 +149,16 @@ export function upholstery(kind,w,h,d,segments=32){
    // A rolled front edge and thigh bolsters, or a wrapping lumbar support.
    const bend=pan?.024*u*u-.017*Math.max(0,-v)**4-.011*(1-r*r):
     .036*u*u+.013*Math.exp(-((v+.42)**2)/.11)-.012*v*v
-   points.push(x,y,t*d*.5+bend);uv.push(.5+x/w,.5+y/h)
+   // Occlusion at the recessed welt, slightly lighter worn piping.
+   const tone=rigid?1:r===.855?.4:r===.88?1.17:r===.82?.89:t<0?.88:1
+   shading.push(tone,tone,tone)
+   points.push(x,y,t*d*.5+bend)
+   // Let the cloth wrap along the edge depth instead of flattening it
+   // into the last few pixels of the front projection.
+   const wrapDepth=d*.5*Math.max(0,1-Math.abs(t))
+   const length=Math.hypot(x,y)||1
+   const scale=(1+wrapDepth/length)/.50
+   uv.push(.5+x*scale,.5+y*scale)
   }
   if(j)for(let i=0;i<segments;i++){
    const next=(i+1)%segments
@@ -162,6 +171,75 @@ export function upholstery(kind,w,h,d,segments=32){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setAttribute('color',new T.Float32BufferAttribute(shading,3))
  g.setIndex(idx);g.computeVertexNormals()
  return g
+}
+
+// One repeatable material tile. Linear channels hold woven yarn, skin grain,
+// combed hair and low frequency dye variation. Mipmaps filter distant fibres.
+let textileTile
+export function fibres(){
+ if(textileTile)return textileTile
+ const size=256,data=new Uint8ClampedArray(size*size*4)
+ let seed=7159
+ const random=()=>((seed=seed*16807%2147483647)/2147483647)-.5
+ const lattice=Float32Array.from({length:size*size},random)
+ const sample=(x,y,n,m=n)=>{
+  x*=n;y*=m
+  const i=Math.floor(x),j=Math.floor(y)
+  let a=x-i,b=y-j;a*=a*(3-2*a);b*=b*(3-2*b)
+  const x0=i&(n-1),x1=(i+1)&(n-1),y0=(j&(m-1))*size,y1=((j+1)&(m-1))*size
+  return (1-b)*((1-a)*lattice[y0+x0]+a*lattice[y0+x1])+b*((1-a)*lattice[y1+x0]+a*lattice[y1+x1])
+ }
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=4*(y*size+x),u=x/size,v=y/size,warp=sample(u,v,4),nap=sample(u,v,16)
+  const a=Math.PI*(x+.45*nap)/2,b=Math.PI*(y+.5*warp)/2
+  const weave=Math.cos(a)*Math.cos(b)+.4*Math.sin(a+b*.5)
+  const strand=u+.043*sample(u,v,4,2)+.006*sample(u,v,16,4)
+  data[i]=128+55*weave+49*random()+32*sample(u,v,8,64)
+  data[i+1]=128+56*sample(u,v,64)+56*random()+44*nap
+  data[i+2]=132+112*sample(strand,v,128,4)+87*sample(strand,v,32,2)+52*sample(strand,v,8,2)
+  data[i+3]=128+102*warp+70*nap+41*sample(u,v,32)
+ }
+ const t=new T.DataTexture(new Uint8Array(data.buffer),size,size,T.RGBAFormat)
+ t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter
+ t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true
+ return textileTile=t
+}
+
+// Derive colour, relief and roughness from the same fibres so highlights
+// follow the threads. Moulded seats use a shallow stipple instead of cloth.
+export function seatFinish(moulded=false){
+ const {data,width:n}=fibres().image
+ const draw=mode=>g=>{
+  const im=g.createImageData(n,n)
+  for(let i=0;i<data.length;i+=4){
+   const thread=data[i]-128,grain=data[i+1]-128,dye=data[i+3]-128
+   const height=moulded?grain*.26:thread*.57+grain*.27+dye*.09
+   const tint=moulded?230+grain*.17+dye*.14:226+thread*.37+dye*.19+grain*.19
+   const v=mode==='height'?128+height:mode==='rough'?(moulded?130:222)-height*.65-dye*.36:tint
+   im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255
+  }
+  g.putImageData(im,0,0)
+ }
+ const maps=surface(n,draw('colour'),draw('height'),1.35)(2,2)
+ return {...maps,roughness:1,roughnessMap:wrap(canvas(n,n,draw('rough')),2,2,false)}
+}
+
+// A single sheet of bent veneer for the backs and armrests, without
+// the joints of the stage floorboards.
+export function veneer(){
+ const {data,width:n}=fibres().image
+ const draw=height=>g=>{
+  const image=g.createImageData(n,n)
+  for(let i=0;i<data.length;i+=4){
+   const grain=data[i+2]-128,pores=data[i+1]-128
+   const v=height?128+.28*grain+.18*pores:86+.52*grain+.14*pores
+   image.data[i]=v;image.data[i+1]=height?v:v*.54
+   image.data[i+2]=height?v:v*.32;image.data[i+3]=255
+  }
+  g.putImageData(image,0,0)
+ }
+ return {...surface(n,draw(false),draw(true),.65)(2,1),roughness:.39}
 }

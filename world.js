@@ -1,5 +1,5 @@
-import {cast} from './people.js?v=1244fca09d'
-import {upholstery,stageArt,pipeline,coarse,reflections,rounded,surface,noise} from './gfx.js?v=1244fca09d'
+import {cast} from './people.js?v=43bc5a1720'
+import {upholstery,stageArt,pipeline,coarse,reflections,rounded,seatFinish} from './gfx.js?v=43bc5a1720'
 import {venue,show} from './venues.js'
 import * as T from './three.js'
 import {sections,stage,singer,point,tau,lip} from './geometry.js'
@@ -183,8 +183,8 @@ for(const s of sections)for(const seat of s.seats){
 }
 const under=batch(cube,supports,true)
 // The chosen section gets full upholstered chairs instead of the distant ones.
-const most=Math.max(...sections.map(s=>s.seats.length)),weave=surface(256,g=>noise(g,256,'#dedede',.2,14000),g=>{for(let y=0;y<256;y+=4)for(let x=0;x<256;x+=4){g.fillStyle=(x/4+y/4)%2?'#a5a5a5':'#5f5f5f';g.fillRect(x,y,4,4)}},1.1)
-const fabric=new T.MeshStandardMaterial({...weave(2,2),roughness:.88}),plastic=new T.MeshStandardMaterial({color:0x25252d,roughness:.36,metalness:.1})
+const most=Math.max(...sections.map(s=>s.seats.length))
+const fabric=new T.MeshStandardMaterial({...seatFinish(),vertexColors:true}),plastic=new T.MeshStandardMaterial({...seatFinish(true),color:0x303037,roughness:.84,metalness:.04})
 fabric.envMap=plastic.envMap=reflections(renderer);fabric.envMapIntensity=.25;plastic.envMapIntensity=.6
 const part=(g,m)=>{const o=new T.InstancedMesh(g,m,most);o.count=0;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;scene.add(o);return o}
 const c1=coarse?3:5

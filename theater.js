@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import {past} from './past.js'
-import {figure} from './people.js?v=1244fca09d'
-import {upholstery,stageArt,pipeline,coarse,halton,rnd,canvas,surface,noise,reflections,rounded} from './gfx.js?v=1244fca09d'
+import {figure,personFinish} from './people.js?v=43bc5a1720'
+import {veneer,seatFinish,upholstery,stageArt,pipeline,coarse,halton,rnd,canvas,surface,noise,reflections,rounded} from './gfx.js?v=43bc5a1720'
 const $=s=>document.querySelector(s),params=new URLSearchParams(location.search)
 const halls=await (await fetch('api/halls.json')).json()
 const hall=halls.find(h=>h.id===params.get('hall'))||halls[0]
@@ -86,7 +86,6 @@ const SAMPLES=coarse?72:128
 
 // ---------- Materials, painted here so the page needs no image files ----------
 const lines=(g,n,alpha)=>{for(let i=0;i<n;i++){g.strokeStyle='rgba(0,0,0,'+rnd()*alpha+')';const y=rnd()*512,x=rnd()*512;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+60,y+3,x+130,y-3,x+190,y);g.stroke()}}
-const cloth=surface(256,g=>noise(g,256,'#dcdcdc',.2,14000),g=>{g.fillStyle='#808080';g.fillRect(0,0,256,256);for(let y=0;y<256;y+=4)for(let x=0;x<256;x+=4){const v=(x/4+y/4)%2?165:95;g.fillStyle=`rgb(${v+rnd()*25},0,0)`;g.fillRect(x,y,4,4)}},1.1)
 const boards=(hue,sat,light)=>surface(512,g=>{
  for(let i=0;i<8;i++){g.fillStyle=`hsl(${hue} ${sat}% ${light+rnd()*7-3}%)`;g.fillRect(0,i*64,512,64)}
  lines(g,900,.2);for(let i=0;i<8;i++){g.fillStyle='rgba(0,0,0,.7)';g.fillRect(0,i*64,512,2);g.fillRect(i*197%512,i*64,2,64)}
@@ -272,7 +271,7 @@ function marquee(text){
  dirty()
 }
 // Performer and instruments: generic figures, not a likeness.
-const people=mat({vertexColors:true,roughness:.78,side:T.DoubleSide})
+const people=personFinish(),distantPeople=mat({vertexColors:true,roughness:.78,side:T.DoubleSide})
 const singer=mesh(figure(2,true,true,{long:false,n:28,skin:0xb98363,hair:0x1d1512,coat:0x20222e,trousers:0x15151c}),people,[0,TOP+1.75,-2.4],true,stageSet)
 singer.rotation.y=Math.PI
 const chrome=mat({color:0xc9ccd4,metalness:1,roughness:.2}),tube=(a,b,r,m=chrome)=>{const A=new T.Vector3(...a),d=new T.Vector3(...b).sub(A),o=mesh(new T.CylinderGeometry(r,r,d.length(),10),m,A.clone().addScaledVector(d,.5).toArray(),true,stageSet);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o}
@@ -329,8 +328,8 @@ const upper=seats.some(s=>s.shift),mapDepth=Math.max(depth,...seats.map(s=>s.z+(
 const mapY=s=>s.y+(s.shift?.y||0),mapZ=s=>s.z+(s.shift?.z||0)
 if(upper){slabs.forEach((k,i)=>{const z0=k.z0+k.shift.z-.7,z1=k.z0+k.shift.z+(k.rows-.2)*DEPTH+1;slab([0,-.35,(z0+z1)/2],[width-.2,.6,z1-z0],mat({...rug(1,1),roughness:1}),true,plan)})}
 const N=seats.length,set=(geo,m,n=N,cast=false)=>{const o=new T.InstancedMesh(geo,m,n);o.castShadow=cast;o.receiveShadow=true;o.frustumCulled=false;o.count=0;scene.add(o);return o}
-const fabric=mat({...cloth(amphi?1:2,amphi?1:2),roughness:.92}),woodBack=mat({...boards(24,45,24)(1,1),roughness:.38})
-if(amphi){fabric.normalMap=null;fabric.map=null;fabric.roughness=.45}
+const fabric=mat({...seatFinish(amphi),vertexColors:true}),woodBack=mat(veneer())
+const distantFabric=mat({color:0xdddddd,roughness:amphi?.5:.92})
 const ghost=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false})
 const NEAR=coarse?170:420
 function kit(curve,bevel,n){
@@ -338,7 +337,7 @@ function kit(curve,bevel,n){
  const pan=(detail?upholstery('pan',.47,.47,.13,segments):rounded(.47,.47,.13,.09,curve,bevel)).rotateX(-Math.PI/2)
  const back=detail?upholstery(amphi?'moulded':'back',.47,amphi?.42:.6,amphi?.05:.1,segments).rotateY(Math.PI):rounded(.47,amphi?.42:.6,amphi?.05:.1,.13,curve,bevel)
  const shell=amphi?null:(detail?upholstery('shell',.475,.56,.035,segments).rotateY(Math.PI):rounded(.475,.56,.035,.11,curve,bevel)).translate(0,-.03,.066)
- return {n,pan:set(pan,fabric,n),back:set(back,fabric,n),shell:amphi?null:set(shell,woodBack,n),arm:amphi?null:set(rounded(.06,.4,.04,.02,curve,1,.01).rotateX(-Math.PI/2),woodBack,n),post:set(new T.BoxGeometry(amphi?.3:.045,.36,amphi?.04:.34),gear,n)}
+ return {n,pan:set(pan,detail?fabric:distantFabric,n),back:set(back,detail?fabric:distantFabric,n),shell:amphi?null:set(shell,woodBack,n),arm:amphi?null:set(rounded(.06,.4,.04,.02,curve,1,.01).rotateX(-Math.PI/2),woodBack,n),post:set(new T.BoxGeometry(amphi?.3:.045,.36,amphi?.04:.34),gear,n)}
 }
 const fine=park?null:kit(6,3,Math.min(N,NEAR)),plainKit=park?null:kit(2,1,N)
 const shadowPan=park?null:set(new T.BoxGeometry(.45,.12,.45),ghost,N,true),shadowBack=park?null:set(new T.BoxGeometry(.45,.58,.12),ghost,N,true)
@@ -351,7 +350,7 @@ const crowdN=park?24:12
 const crowds=[],crowdFine=[]
 for(let k=0;k<crowdN;k++)for(const near of [0,1]){
  const g=figure(park?[0,1,3,2,6,9,5,7][k%8]:k,park,false,{n:near?26:8,skin:SKIN[k*7%4],hair:HAIR[(k*5+(k>>2))%4],coat:COAT[k*3%8],long:k%3===1,sleeves:k%2===0,trousers:[0x20263a,0x2a2520,0x15161c][k%3]})
- ;(near?crowdFine:crowds).push(set(g,people,near?60:Math.ceil(N/crowdN)+60,true))
+ ;(near?crowdFine:crowds).push(set(g,near?people:distantPeople,near?60:Math.ceil(N/crowdN)+60,true))
 }
 const guests=seats.filter(()=>rnd()<(park?1:.72)).map(s=>({s,k:Math.floor(rnd()*crowdN),h:park?1.6+rnd()*.24:1.27+rnd()*.1,turn:(rnd()-.5)*.3,w:.93+rnd()*.14,dx:(rnd()-.5)*(park?.2:.05)}))
 
@@ -470,8 +469,8 @@ function sample(i){
  camera.setViewOffset(W,H,i?halton(i,2)-.5:0,(i?halton(i,3)-.5:0)+lift()*H,W,H)
  camera.position.copy(home);camera.quaternion.copy(gaze)
  if(eye&&i){
-  // A small lens opening: the stage is sharp, the nearest heads are slightly soft.
-  const r=.011*Math.sqrt(halton(i,5)),t=halton(i,7)*Math.PI*2,f=home.distanceTo(heart);right.set(1,0,0).applyQuaternion(gaze);upv.set(0,1,0).applyQuaternion(gaze)
+  // Close the aperture when inspecting nearby seats off the stage axis.
+  const r=(.001+.003*Math.exp(-4*(yaw*yaw+pitch*pitch)))*Math.sqrt(halton(i,5)),t=halton(i,7)*Math.PI*2,f=home.distanceTo(heart);right.set(1,0,0).applyQuaternion(gaze);upv.set(0,1,0).applyQuaternion(gaze)
   camera.position.addScaledVector(right,r*Math.cos(t)).addScaledVector(upv,r*Math.sin(t));camera.rotateY(r*Math.cos(t)/f);camera.rotateX(-r*Math.sin(t)/f)
  }
  camera.updateMatrixWorld();relight(i);reflect(i);picture.add(scene,camera)

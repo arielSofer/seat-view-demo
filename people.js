@@ -1,7 +1,12 @@
 import * as T from './three.js'
+import {fibres} from './gfx.js?v=43bc5a1720'
 
 // Cross sections in metres, with the figure looking along the local -Z axis.
-function sculpt(style){
+function sculpt(style,skin,hair,detail){
+ const masks=[]
+ function tag(c){
+  if(detail)masks.push(c===skin?1:0,c===hair?1:0)
+ }
  const p=[],colors=[],indices=[]
  function loft(rings,col,n=8,shape=''){
   // Interpolate the centre line and both radii together. Limit the
@@ -37,6 +42,7 @@ function sculpt(style){
      shade=1+.14*fold
     }
     p.push(x+u,b,z+v)
+    tag(col)
     colors.push(color.r*shade,color.g*shade,color.b*shade)
     if(r){
      const k=start+r*n+i,next=start+r*n+(i+1)%n
@@ -57,6 +63,7 @@ function sculpt(style){
    const pos=a.map((x,k)=>x+f*(b[k]-x))
    const t=i*2*Math.PI/n
    p.push(...new T.Vector3(...pos).addScaledVector(u,r*Math.cos(t)).addScaledVector(v,r*Math.sin(t)).toArray())
+   tag(col)
    colors.push(color.r,color.g,color.b)
    if(j){
     const k=start+j*n+i,next=start+j*n+(i+1)%n
@@ -80,6 +87,7 @@ function sculpt(style){
    for(let i=0;i<n;i++){
     const theta=i*2*Math.PI/n
     p.push(...centres[j].clone().addScaledVector(u,r*Math.cos(theta)).addScaledVector(v,r*Math.sin(theta)).toArray())
+    tag(t<.72?shirt:forearm)
     colors.push(color.r,color.g,color.b)
     if(j){
      const k=start+j*n+i,next=start+j*n+(i+1)%n
@@ -92,16 +100,17 @@ function sculpt(style){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  if(detail)g.setAttribute("finishMask",new T.Float32BufferAttribute(masks,2))
   g.setIndex(indices);g.computeVertexNormals();return g
  }
  return {loft,limb,arm,finish}
 }
 export function figure(style,standing,artist=false,o={}){
- const {loft,limb,arm,finish}=sculpt(style)
  const skin=o.skin??(artist?0x5d3934:0xac7558),coat=o.coat??(artist?0x18131d:0x665f69)
  const hair=o.hair??(artist?0x181117:[0x372530,0x241b20,0x72503b,0x231d26][style%4])
  const long=o.long??(artist||style%3===1),n=o.n??(artist?24:8)
  const detail=n>=12,bottom=standing?-.91:-.82,trousers=o.trousers??(artist?0x12101b:0x282533)
+ const {loft,limb,arm,finish}=sculpt(style,skin,hair,detail)
  const lean=standing?0:-.025-.016*(style%3)
  const width=artist?.94:.92+.038*(style%5)
  const body=[[bottom,.164,.118],[-.72,.173,.115],[-.59,artist?.128:.156,.108],[-.44,.179,.123],[-.35,.197,.12],[-.31,.204,.107],[-.28,.165,.089],[-.245,.077,.064]]
@@ -166,10 +175,54 @@ export function figure(style,standing,artist=false,o={}){
  return finish()
 }
 
+// Local-space projections stay on the figure while it sways. Skin, fabric
+// and hair share one mipmapped texture and one draw call per instanced group.
+function dress(shader){
+ shader.uniforms.fibreTile={value:fibres()}
+ const varying='varying vec3 bodyP, bodyN; varying vec2 surfaceMask;\n'
+ shader.vertexShader=varying+'attribute vec2 finishMask;\n'+shader.vertexShader.replace('void main() {',`void main() {
+  bodyP=position;bodyN=normal;surfaceMask=finishMask;
+ `)
+ shader.fragmentShader=varying+'uniform sampler2D fibreTile;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  #include <color_fragment>
+  vec3 w=bodyN*bodyN;w*=w;w/=max(dot(w,vec3(1.)),.00001);
+  float skinPart=surfaceMask.x,hairPart=surfaceMask.y;
+  float clothPart=1.-skinPart-hairPart;
+  vec3 coord=bodyP*vec3(5.,4.,5.);
+  vec4 tile=texture2D(fibreTile,coord.zy)*w.x+texture2D(fibreTile,coord.xz)*w.y+texture2D(fibreTile,coord.xy)*w.z-.5;
+  float thread=.84*tile.r+.24*tile.a;
+  float strand=tile.b*1.85;
+  float grain=tile.g*.32+tile.a*.16;
+  float relief=clothPart*thread+skinPart*grain+hairPart*strand;
+  diffuseColor.rgb*=clamp(1.+relief,.26,1.9);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(1.+.19*tile.a,.97,.93),skinPart);
+  // Soft shading beneath the jaw, along the collar and on the side seams.
+  float chin=exp(-pow(abs(bodyP.y+.236)*29.,2.));
+  float seam=exp(-pow(abs(bodyP.z)*145.,2.))*w.x;
+  diffuseColor.rgb*=1.-.26*chin-.16*seam*clothPart;
+ `).replace('#include <roughnessmap_fragment>',`
+  #include <roughnessmap_fragment>
+  roughnessFactor=clamp(.84*clothPart+.56*skinPart+.49*hairPart-relief*.19,.26,.98);
+ `).replace('#include <normal_fragment_maps>',`
+  #include <normal_fragment_maps>
+  vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+  vec3 tx=cross(dy,normal),ty=cross(normal,dx);
+  float det=dot(dx,tx);
+  vec3 slope=tx*dFdx(relief)+ty*dFdy(relief);
+  normal=normalize(normal-sign(det)*slope*(.00048+.00034*hairPart)/max(abs(det),1e-10));
+ `)
+}
+export function personFinish(){
+ const m=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.8})
+ m.onBeforeCompile=dress
+ return m
+}
+
 // Backlight and grazing light from the LED wall. Only the upper body moves.
-function material(clock,artist=false){
+function material(clock,artist=false,detail=artist){
  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
  mat.onBeforeCompile=shader=>{
+  if(detail)dress(shader)
   shader.uniforms.beat=clock
   shader.vertexShader='uniform float beat; varying vec3 lightTint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
     vec3 transformed=position;
@@ -195,10 +248,11 @@ function material(clock,artist=false){
   `)
   shader.fragmentShader='varying vec3 lightTint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    outgoingLight=outgoingLight*lightTint+lightTint*${artist?'.13':'.042'};
+   ${detail?`outgoingLight+=lightTint*(.016+.055*hairPart+.018*skinPart)*clamp(.75+relief,0.,1.65);`:''}
    #include <opaque_fragment>
   `)
  }
- mat.customProgramCacheKey=()=>artist?'vocal':'spectators'
+ mat.customProgramCacheKey=()=>artist?'vocal':detail?'nearSpectators':'spectators'
  return mat
 }
 export function cast(scene,persons,singer,random,hideLead){
@@ -207,11 +261,11 @@ export function cast(scene,persons,singer,random,hideLead){
   const variant=person.standing?4+Math.floor(random()*8):Math.floor(random()*4)
   groups[variant].push({...person,i})
  })
- const cloth=material(clock)
+ const cloth=material(clock),closeCloth=material(clock,false,true)
  for(const [j,group] of groups.entries()){
   const mesh=new T.InstancedMesh(figure(j<4?j:j-4,j>=4),cloth,group.length)
   // Rounder bodies for the people closest to the viewer.
-  mesh.near=new T.InstancedMesh(figure(j<4?j:j-4,j>=4,false,{n:24}),cloth,40);mesh.near.count=0;mesh.near.frustumCulled=false;mesh.near.setColorAt(0,new T.Color());scene.add(mesh.near)
+  mesh.near=new T.InstancedMesh(figure(j<4?j:j-4,j>=4,false,{n:24}),closeCloth,40);mesh.near.count=0;mesh.near.frustumCulled=false;mesh.near.setColorAt(0,new T.Color());scene.add(mesh.near)
   const dummy=new T.Object3D()
   group.forEach(({x,y,z,h,a,i},k)=>{
    dummy.position.set(x,y+h+(random()-.5)*.065,z)
