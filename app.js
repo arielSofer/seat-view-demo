@@ -3,7 +3,7 @@ import {venues,venue,show} from './venues.js'
 import * as T from './three.js'
 import {eye,view,tiers,available,example,singer} from './geometry.js'
 await document.fonts.load('900 120px Heebo')
-const {camera,renderer,roof,highlight,clearSeats,render,focus,resize:setSize}=await import('./world.js?v=438d3d70b0')
+const {camera,renderer,roof,highlight,clearSeats,render,focus,resize:setSize}=await import('./world.js?v=5639fccc51')
 const $=q=>document.querySelector(q),v=p=>new T.Vector3(...p)
 const selector=$('#venue')
 selector.replaceChildren(...venues.map(v=>new Option(v.name+' · '+v.city,v.id,v===venue,v===venue)))

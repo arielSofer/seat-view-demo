@@ -1,5 +1,5 @@
 import {cast} from './people.js'
-import {stageArt,pipeline,coarse,reflections,rounded,surface,noise} from './gfx.js?v=438d3d70b0'
+import {stageArt,pipeline,coarse,reflections,rounded,surface,noise} from './gfx.js?v=5639fccc51'
 import {venue,show} from './venues.js'
 import * as T from './three.js'
 import {sections,stage,singer,point,tau,lip} from './geometry.js'

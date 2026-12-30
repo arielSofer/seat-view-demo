@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import {past} from './past.js'
 import {figure} from './people.js'
-import {stageArt,pipeline,coarse,halton,rnd,canvas,surface,noise,reflections,rounded} from './gfx.js?v=438d3d70b0'
+import {stageArt,pipeline,coarse,halton,rnd,canvas,surface,noise,reflections,rounded} from './gfx.js?v=5639fccc51'
 const $=s=>document.querySelector(s),params=new URLSearchParams(location.search)
 const halls=await (await fetch('api/halls.json')).json()
 const hall=halls.find(h=>h.id===params.get('hall'))||halls[0]
