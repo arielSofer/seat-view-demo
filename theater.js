@@ -1,7 +1,7 @@
 import * as T from './three.js'
 import {past} from './past.js'
-import {figure} from './people.js'
-import {stageArt,pipeline,coarse,halton,rnd,canvas,surface,noise,reflections,rounded} from './gfx.js?v=5639fccc51'
+import {figure} from './people.js?v=1244fca09d'
+import {upholstery,stageArt,pipeline,coarse,halton,rnd,canvas,surface,noise,reflections,rounded} from './gfx.js?v=1244fca09d'
 const $=s=>document.querySelector(s),params=new URLSearchParams(location.search)
 const halls=await (await fetch('api/halls.json')).json()
 const hall=halls.find(h=>h.id===params.get('hall'))||halls[0]
@@ -334,8 +334,11 @@ if(amphi){fabric.normalMap=null;fabric.map=null;fabric.roughness=.45}
 const ghost=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false})
 const NEAR=coarse?170:420
 function kit(curve,bevel,n){
- const pan=rounded(.47,.47,.13,.09,curve,bevel).rotateX(-Math.PI/2),back=rounded(.47,amphi?.42:.6,amphi?.05:.1,.13,curve,bevel)
- return {n,pan:set(pan,fabric,n),back:set(back,fabric,n),shell:amphi?null:set(rounded(.475,.56,.035,.11,curve,bevel).translate(0,-.03,.066),woodBack,n),arm:amphi?null:set(rounded(.06,.4,.04,.02,curve,1,.01).rotateX(-Math.PI/2),woodBack,n),post:set(new T.BoxGeometry(amphi?.3:.045,.36,amphi?.04:.34),gear,n)}
+ const detail=curve>2,segments=coarse?24:36
+ const pan=(detail?upholstery('pan',.47,.47,.13,segments):rounded(.47,.47,.13,.09,curve,bevel)).rotateX(-Math.PI/2)
+ const back=detail?upholstery(amphi?'moulded':'back',.47,amphi?.42:.6,amphi?.05:.1,segments).rotateY(Math.PI):rounded(.47,amphi?.42:.6,amphi?.05:.1,.13,curve,bevel)
+ const shell=amphi?null:(detail?upholstery('shell',.475,.56,.035,segments).rotateY(Math.PI):rounded(.475,.56,.035,.11,curve,bevel)).translate(0,-.03,.066)
+ return {n,pan:set(pan,fabric,n),back:set(back,fabric,n),shell:amphi?null:set(shell,woodBack,n),arm:amphi?null:set(rounded(.06,.4,.04,.02,curve,1,.01).rotateX(-Math.PI/2),woodBack,n),post:set(new T.BoxGeometry(amphi?.3:.045,.36,amphi?.04:.34),gear,n)}
 }
 const fine=park?null:kit(6,3,Math.min(N,NEAR)),plainKit=park?null:kit(2,1,N)
 const shadowPan=park?null:set(new T.BoxGeometry(.45,.12,.45),ghost,N,true),shadowBack=park?null:set(new T.BoxGeometry(.45,.58,.12),ghost,N,true)

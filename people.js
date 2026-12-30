@@ -1,15 +1,43 @@
 import * as T from './three.js'
 
 // Cross sections in metres, with the figure looking along the local -Z axis.
-function sculpt(){
+function sculpt(style){
  const p=[],colors=[],indices=[]
- function loft(rings,col,n=8){
+ function loft(rings,col,n=8,shape=''){
+  // Interpolate the centre line and both radii together. Limit the
+  // radius at the crown so a very narrow profile cannot turn inside out.
+  if(n>=12&&rings.length>2){
+   const src=rings
+   rings=[]
+   for(let j=0;j<src.length-1;j++){
+    rings.push(src[j])
+    rings.push(Array.from({length:5},(_,i)=>{
+     const a=src[Math.max(0,j-1)][i]??0,b=src[j][i]??0
+     const c=src[j+1][i]??0,d=src[Math.min(src.length-1,j+2)][i]??0
+     return T.MathUtils.clamp((9*(b+c)-a-d)/16,Math.min(b,c),Math.max(b,c))
+    }))
+   }
+   rings.push(src.at(-1))
+  }
   const color=new T.Color(col),start=p.length/3
   rings.forEach(([y,w,d,x=0,z=0],r)=>{
    for(let i=0;i<n;i++){
     const a=i*2*Math.PI/n
-    p.push(x+w*Math.sin(a),y,z+d*Math.cos(a))
-    colors.push(color.r,color.g,color.b)
+    const sin=Math.sin(a),cos=Math.cos(a)
+    let u=w*sin,v=d*cos,b=y,shade=1
+    if(shape==='hair'){
+     const strand=Math.sin(a*11+y*16+style)+.55*Math.cos(a*7-y*23)
+     u*=1+.038*strand;v*=1+.04*strand
+     if(y>-.14&&y<-.055)b+=.024*Math.max(0,-cos)**2+.009*sin*cos
+     b+=.006*sin*(style%5-2) * Math.min(1,w*10)
+     shade=.92+.17*strand
+    }else if(shape==='shirt'){
+     const fold=Math.sin(53*y+3*sin+style)*Math.exp(-((y+.64)**2)/.027)
+     v+=.008*cos*fold;u+=.005*sin*fold
+     shade=1+.14*fold
+    }
+    p.push(x+u,b,z+v)
+    colors.push(color.r*shade,color.g*shade,color.b*shade)
     if(r){
      const k=start+r*n+i,next=start+r*n+(i+1)%n
      indices.push(k-n,next-n,k,k,next-n,next)
@@ -24,15 +52,41 @@ function sculpt(){
   if(Math.abs(axis.z)>.9)u.set(1,0,0)
   u.cross(axis).normalize()
   const v=axis.clone().cross(u)
-  for(const [pos,r] of [[a,r1],[b,r2]])for(let i=0;i<n;i++){
+  const profile=n>=10?[[0,r1*.8],[.14,r1],[.38,r1*.83+r2*.25],[.78,r1*.16+r2*.84],[1,r2]]:[[0,r1],[1,r2]]
+  for(const [j,[f,r]] of profile.entries())for(let i=0;i<n;i++){
+   const pos=a.map((x,k)=>x+f*(b[k]-x))
    const t=i*2*Math.PI/n
    p.push(...new T.Vector3(...pos).addScaledVector(u,r*Math.cos(t)).addScaledVector(v,r*Math.sin(t)).toArray())
    colors.push(color.r,color.g,color.b)
-   if(pos===b){
-    const k=start+n+i,j=start+n+(i+1)%n
-    indices.push(k-n,j-n,k,k,j-n,j)
+   if(j){
+    const k=start+j*n+i,next=start+j*n+(i+1)%n
+    indices.push(k-n,next-n,k,k,next-n,next)
    }
   }
+ }
+ // Transport one cross section along a bent arm. Shared rings at the
+ // elbow keep the silhouette closed even with a raised hand.
+ function arm(shoulder,elbow,wrist,shirt,forearm,n){
+  const a=new T.Vector3(...shoulder),b=new T.Vector3(...elbow),c=new T.Vector3(...wrist)
+  const at=t=>t<=1?a.clone().lerp(b,t):b.clone().lerp(c,t-1)
+  const path=[[-.14,.024],[-.08,.052],[.06,.071],[.23,.069],[.51,.059],[.7,.057],[.72,.055],[.85,.05],[1,.047],[1.15,.049],[1.32,.047],[1.62,.039],[1.91,.029],[2.025,.028]]
+  const u=new T.Vector3(1,0,0),start=p.length/3
+  const centres=path.map(([t])=>at(t))
+  centres[8].lerpVectors(at(.93),at(1.07),.5)
+  path.forEach(([t,r],j)=>{
+   const tangent=centres[Math.min(path.length-1,j+1)].clone().sub(centres[Math.max(0,j-1)]).normalize()
+   u.addScaledVector(tangent,-u.dot(tangent)).normalize()
+   const v=tangent.clone().cross(u),color=new T.Color(t<.72?shirt:forearm)
+   for(let i=0;i<n;i++){
+    const theta=i*2*Math.PI/n
+    p.push(...centres[j].clone().addScaledVector(u,r*Math.cos(theta)).addScaledVector(v,r*Math.sin(theta)).toArray())
+    colors.push(color.r,color.g,color.b)
+    if(j){
+     const k=start+j*n+i,next=start+j*n+(i+1)%n
+     indices.push(k-n,next-n,k,k,next-n,next)
+    }
+   }
+  })
  }
  function finish(){
   const g=new T.BufferGeometry()
@@ -40,19 +94,38 @@ function sculpt(){
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.setIndex(indices);g.computeVertexNormals();return g
  }
- return {loft,limb,finish}
+ return {loft,limb,arm,finish}
 }
 export function figure(style,standing,artist=false,o={}){
- const {loft,limb,finish}=sculpt()
+ const {loft,limb,arm,finish}=sculpt(style)
  const skin=o.skin??(artist?0x5d3934:0xac7558),coat=o.coat??(artist?0x18131d:0x665f69)
  const hair=o.hair??(artist?0x181117:[0x372530,0x241b20,0x72503b,0x231d26][style%4])
  const long=o.long??(artist||style%3===1),n=o.n??(artist?24:8)
- const bottom=standing?-.91:-.85
- loft([[bottom,.157,.113],[-.72,.175,.12],[-.58,artist?.128:.171,.108],[-.4,.19,.133],[-.32,.213,.112],[-.275,.17,.09],[-.24,.077,.07]],coat,n)
- loft([[-.285,.064,.063],[-.16,.062,.06]],skin,n)
- loft([[-.232,.048,.052,0,-.033],[-.182,.083,.094,0,-.018],[-.118,.093,.102],[-.061,.089,.09],[-.02,.047,.048],[-.014,0,0]],skin,n)
- loft([[-.202,.063,.063,0,.043],[-.137,.101,.098,0,.018],[-.087,.103,.115],[-.036,.087,.094],[-.006,.052,.062],[.006,0,0]],hair,n)
- if(long)loft([[-.51,.082,.031,.018,.126],[-.399,.139,.052,-.012,.105],[-.27,.109,.077,0,.085],[-.128,.102,.091,0,.031]],hair,n)
+ const detail=n>=12,bottom=standing?-.91:-.82,trousers=o.trousers??(artist?0x12101b:0x282533)
+ const lean=standing?0:-.025-.016*(style%3)
+ const width=artist?.94:.92+.038*(style%5)
+ const body=[[bottom,.164,.118],[-.72,.173,.115],[-.59,artist?.128:.156,.108],[-.44,.179,.123],[-.35,.197,.12],[-.31,.204,.107],[-.28,.165,.089],[-.245,.077,.064]]
+ if(detail)body.splice(1,0,[bottom+.023,.173,.122],[bottom+.038,.164,.115])
+ loft(body.map(([y,w,d])=>[y,width*w,d,0,lean*(y-bottom)/(-.245-bottom)]),coat,n,detail?'shirt':'')
+ loft([[-.29,.066,.063,0,lean],[-.158,.057,.058,0,lean]],skin,n)
+ if(detail)loft([[-.268,.102,.078,0,lean],[-.255,.09,.076,0,lean],[-.237,.069,.065,0,lean]],new T.Color(coat).multiplyScalar(.62),n)
+ const head=(rings,c,type)=>loft(rings.map(([y,w,d,x=0,z=0])=>[y,w,d,x,z+lean]),c,n,type)
+ head([[-.233,.03,.034,0,-.056],[-.206,.065,.074,0,-.035],[-.158,.083,.099,0,-.011],[-.117,.087,.105],[-.07,.084,.093],[-.02,.047,.048],[-.014,0,0]],skin)
+ const length=long?.205:.178-(style%3)*.014
+ head([[-length,.061,.042,0,.054],[-.13,.09,.076,0,.03],[-.087,.095,.113],[-.04,.083,.098],[-.009,.051,.063],[.006,0,0]],hair,detail?'hair':'')
+ if(long)head([[-.48,.055,.014,.018,.153],[-.405,.128,.042,-.012,.13],[-.29,.11,.063,0,.104],[-.173,.095,.072,0,.052],[-.1,.093,.086,0,.024]],hair,detail?'hair':'')
+ if(detail){
+  head([[-.177,.011,.009,0,-.11],[-.16,.013,.013,0,-.115],[-.117,.009,.009,0,-.102]],skin)
+  for(const side of [-1,1]){
+   const x=side*.086
+   loft([[-.178,.005,.007,x,lean],[-.158,.013,.016,x,lean],[-.126,.014,.02,x,lean],[-.112,.004,.007,x,lean]],skin,10)
+   const eye=side*.034
+   limb([eye-.01,-.131,lean-.105],[eye+.01,-.131,lean-.105],.002,.002,0x312324)
+   limb([eye-.014,-.12+side*.002,lean-.101],[eye+.014,-.12-side*.002,lean-.101],.0025,.002,hair)
+  }
+  limb([-.019,-.191,lean-.11],[.019,-.191,lean-.11],.002,.002,0x743f38)
+  if(!long&&style%4===3)head([[.001,.032,.042,0,.043],[.03,.054,.055,0,.058],[.068,.036,.04,0,.061],[.077,0,0,0,.062]],hair,'hair')
+ }
  if(artist&&long)for(let j=0;j<44;j++){
   const a=j*2.4,x=.092*Math.cos(a),z=.04+.082*Math.sin(a)
   loft([[-.45-.12*Math.cos(j),.001,.001,x*1.5+.065,z+.09],[-.37,.012,.014,x*1.32+.018,z+.065],[-.26,.016,.017,x*1.17,z+.04],[-.15,.016,.018,x,z],[-.066,.009,.012,x*.86,z]],hair,5)
@@ -62,14 +135,28 @@ export function figure(style,standing,artist=false,o={}){
    const dx=artist?(s===1?.155:-.106):s*.11
    loft([[-1.74,.053,.108,dx,-.035],[-1.66,.047,.055,dx],[-1.42,.07,.074,dx],[-1.31,.059,.074,s*.112,-.035],[-1.11,.088,.09,s*.091],[-.84,.093,.105,s*.087]],o.trousers??(artist?0x12101b:0x282533),n)
   }
+  if(!standing&&detail){
+   const hip=[s*.092,-.75,.014],knee=[s*(.106+.009*(style%3)),-.762,-.37],foot=[knee[0],-1.235,-.32]
+   limb(hip,knee,.104,.077,trousers,14)
+   limb(knee,foot,.078,.045,trousers,14)
+   loft([[-.844,.037,.046,knee[0],-.36],[-.762,.078,.082,knee[0],-.37],[-.689,.044,.04,knee[0],-.36]],trousers,12)
+   loft([[-1.318,.047,.123,foot[0],-.38],[-1.29,.056,.139,foot[0],-.38],[-1.26,.052,.117,foot[0],-.37],[-1.21,.043,.053,foot[0],-.32]],0x201e22,12)
+  }
   const singing=artist&&s===1,up=!artist&&standing&&(style===2&&s===1||style===5||style===7&&s===-1)
-  const shoulder=[s*.169,-.337,0]
-  const elbow=singing?[.31,-.46,-.225]:up?[s*.275,-.08,-.035]:[s*.216,-.593,-.036]
-  const wrist=singing?[.089,-.214,-.234]:up?[s*.209,.184,-.094]:[s*.214,-.824,-.149]
-  limb(shoulder,elbow,.071,.05,coat,Math.max(6,n*.6|0))
-  limb(elbow,wrist,.052,.032,artist||o.sleeves?coat:skin,Math.max(6,n*.6|0))
-  const palm=[wrist[0],wrist[1]+(up||singing?.074:-.082),wrist[2]-.014]
-  limb(wrist,palm,.029,.036,skin)
+  const shoulder=[s*.166*width,-.327,lean]
+  const elbow=singing?[.31,-.46,-.225]:up?[s*.275,-.08,-.035]:standing?[s*.216,-.593,-.036]:[s*.214,-.6,-.048]
+  const wrist=singing?[.089,-.214,-.234]:up?[s*.209,.184,-.094]:standing?[s*.214,-.824,-.149]:[s*.134,-.648,-.278]
+  if(detail)arm(shoulder,elbow,wrist,coat,artist||o.sleeves?coat:skin,14)
+  else{
+   limb(shoulder,elbow,.071,.05,coat)
+   limb(elbow,wrist,.052,.032,artist||o.sleeves?coat:skin)
+  }
+  const palm=standing?[wrist[0],wrist[1]+(up||singing?.074:-.082),wrist[2]-.014]:[s*.095,-.66,-.333]
+  limb(wrist,palm,.029,.032,skin,detail?10:6)
+  if(detail&&!up)for(let i=-2;i<=2;i++){
+   const x=palm[0]+i*.012
+   limb([x,palm[1],palm[2]],[x-s*.011,palm[1]+(standing?(singing?.03:-.055):-.018),palm[2]-(standing?.01:.048)],.008,.005,skin,5)
+  }
   if(up)for(let i=-2;i<=2;i++)limb([palm[0]+i*.012,palm[1],palm[2]],[palm[0]+i*.024,palm[1]+.078-.007*Math.abs(i),palm[2]-.01],.008,.006,skin,4)
  }
  if(artist){

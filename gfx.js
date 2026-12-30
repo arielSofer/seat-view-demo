@@ -131,3 +131,37 @@ export function stageArt(g,w,h,title=''){
  for(let i=0;i<h;i+=4)g.fillRect(0,i,w,1)
  for(let i=0;i<w;i+=4)g.fillRect(i,0,1,h)
 }
+
+// Closed upholstery surface. The contour runs from the front centre, over
+// the piping and around the edge, to the back centre. Local front is +Z.
+export function upholstery(kind,w,h,d,segments=32){
+ const pan=kind==='pan',shell=kind==='shell',rigid=shell||kind==='moulded'
+ const profile=rigid?[[0,1],[.42,1],[.78,1],[.95,1],[1,.55],[1,-.6],[.96,-1],[.74,-1],[.4,-1],[0,-1]]:
+ [[0,.93],[.23,.95],[.49,1],[.73,1.04],[.82,1],[.855,.89],[.88,1.01],[.91,1],[.96,.85],[.99,.58],[1,.17],[.99,-.5],[.95,-.87],[.84,-1],[.54,-1],[.25,-1],[0,-1]]
+ const points=[],uv=[],idx=[]
+ let last
+ profile.forEach(([r,t],j)=>{
+  const start=points.length/3
+  for(let i=0;i<(r?segments:1);i++){
+   const angle=i*2*Math.PI/segments,a=angle+.09*Math.sin(4*angle),c=Math.cos(a),s=Math.sin(a)
+   const k=r/Math.pow(c**6+s**6,1/6),u=k*c,v=k*s
+   const x=u*w*.5*(pan?1-.045*v:.96+.04*v),y=v*h*.5
+   // A rolled front edge and thigh bolsters, or a wrapping lumbar support.
+   const bend=pan?.024*u*u-.017*Math.max(0,-v)**4-.011*(1-r*r):
+    .036*u*u+.013*Math.exp(-((v+.42)**2)/.11)-.012*v*v
+   points.push(x,y,t*d*.5+bend);uv.push(.5+x/w,.5+y/h)
+  }
+  if(j)for(let i=0;i<segments;i++){
+   const next=(i+1)%segments
+   if(j===1)idx.push(last,start+i,start+next)
+   else if(!r)idx.push(last+i,start,last+next)
+   else idx.push(last+i,start+i,start+next,last+i,start+next,last+next)
+  }
+  last=start
+ })
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setIndex(idx);g.computeVertexNormals()
+ return g
+}

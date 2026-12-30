@@ -1,5 +1,5 @@
-import {cast} from './people.js'
-import {stageArt,pipeline,coarse,reflections,rounded,surface,noise} from './gfx.js?v=5639fccc51'
+import {cast} from './people.js?v=1244fca09d'
+import {upholstery,stageArt,pipeline,coarse,reflections,rounded,surface,noise} from './gfx.js?v=1244fca09d'
 import {venue,show} from './venues.js'
 import * as T from './three.js'
 import {sections,stage,singer,point,tau,lip} from './geometry.js'
@@ -187,10 +187,10 @@ const most=Math.max(...sections.map(s=>s.seats.length)),weave=surface(256,g=>noi
 const fabric=new T.MeshStandardMaterial({...weave(2,2),roughness:.88}),plastic=new T.MeshStandardMaterial({color:0x25252d,roughness:.36,metalness:.1})
 fabric.envMap=plastic.envMap=reflections(renderer);fabric.envMapIntensity=.25;plastic.envMapIntensity=.6
 const part=(g,m)=>{const o=new T.InstancedMesh(g,m,most);o.count=0;o.castShadow=o.receiveShadow=true;o.frustumCulled=false;scene.add(o);return o}
-const c1=coarse?3:5,b1=coarse?1:2
-const pans=part(rounded(.46,.46,.12,.09,c1,b1).rotateX(-Math.PI/2).translate(0,.43,0),fabric)
-const backs=part(rounded(.45,.54,.09,.12,c1,b1).rotateX(.14).translate(0,.74,.21),fabric)
-const chairParts=[pans,backs,part(rounded(.46,.56,.03,.12,c1,b1).translate(0,0,.062).rotateX(.14).translate(0,.72,.21),plastic),part(rounded(.05,.36,.035,.018,c1,1,.008).rotateX(-Math.PI/2).translate(.252,.63,.02),plastic),part(new T.BoxGeometry(.04,.6,.09).translate(.252,.32,.12),plastic)]
+const c1=coarse?3:5
+const pans=part(upholstery('pan',.46,.46,.12,coarse?20:32).rotateX(-Math.PI/2).translate(0,.43,0),fabric)
+const backs=part(upholstery('back',.45,.54,.09,coarse?20:32).rotateY(Math.PI).rotateX(.14).translate(0,.74,.21),fabric)
+const chairParts=[pans,backs,part(upholstery('shell',.46,.56,.03,coarse?20:32).rotateY(Math.PI).translate(0,0,.062).rotateX(.14).translate(0,.72,.21),plastic),part(rounded(.05,.36,.035,.018,c1,1,.008).rotateX(-Math.PI/2).translate(.252,.63,.02),plastic),part(new T.BoxGeometry(.04,.6,.09).translate(.252,.32,.12),plastic)]
 let focused=null;const wholeSeats=seating.instanceMatrix.array.slice(),wholeUnder=under.instanceMatrix.array.slice()
 export function focus(section){
  if(section===focused)return
